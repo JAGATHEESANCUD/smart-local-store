@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NearSave Seller</string>
+    <string name="title_activity_main">NearSave Seller</string>
+    <string name="package_name">com.nearsave.seller</string>
+    <string name="custom_url_scheme">com.nearsave.seller</string>
+</resources>
