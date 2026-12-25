@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="ns-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <linearGradient id="ns-leaf" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#A3E635"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#ns-bg)"/>
+  <!-- Location Pin Outline -->
+  <path d="M32 11c-9.9 0-18 7.8-18 17.5 0 11.4 14.3 22.8 16.9 24.8a1.8 1.8 0 0 0 2.2 0C35.7 51.3 50 39.9 50 28.5 50 18.8 41.9 11 32 11z" fill="#FFFFFF" fill-opacity="0.96"/>
+  <!-- Fresh Leaf inside pin -->
+  <path d="M40.5 21.5c-8.2 0-14.5 5.4-14.5 13 0 1.4.2 2.7.6 3.9 7.8-.2 13.9-5.6 13.9-13.2v-3.7z" fill="url(#ns-leaf)"/>
+  <path d="M25.5 39c2.8-4.5 7.4-8.6 13.5-11.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+</svg>
