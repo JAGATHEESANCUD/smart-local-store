@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Noto_Sans_Tamil } from 'next/font/google';
+import { Plus_Jakarta_Sans, Noto_Sans_Tamil } from 'next/font/google';
 import './globals.css';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 
-const inter = Inter({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
   variable: '--font-inter',
   display: 'swap',
 });
@@ -55,13 +56,23 @@ export default function RootLayout({
   const isLiveSupabase = isSupabaseConfigured();
 
   return (
-    <html lang="ta" translate="no" suppressHydrationWarning className={`${inter.variable} ${notoTamil.variable}`}>
+    <html lang="ta" translate="no" suppressHydrationWarning className={`${jakarta.variable} ${notoTamil.variable}`}>
       <head>
         <meta name="google" content="notranslate" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-screen bg-[#F7F9FC] text-[#0F172A] dark:bg-[#0B1120] dark:text-[#F1F5F9] antialiased">
-        <AppProviders isLiveSupabase={isLiveSupabase}>{children}</AppProviders>
+      <body className="min-h-screen bg-[#FAFAF8] text-[#111827] dark:bg-[#0B0F14] dark:text-[#F3F4F6] antialiased">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 opacity-[0.025] dark:opacity-[0.04]"
+          style={{
+            backgroundImage:
+              "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+          }}
+        />
+        <div className="relative z-[1]">
+          <AppProviders isLiveSupabase={isLiveSupabase}>{children}</AppProviders>
+        </div>
       </body>
     </html>
   );

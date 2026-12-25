@@ -136,71 +136,70 @@ export default function HomePage() {
       <CustomerHeader />
 
       <main className="flex-1">
-        {/* HERO SECTION */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-white via-brand-50/50 to-emerald-50/35 dark:from-[#0B1120] dark:via-[#121A32] dark:to-[#0D1E26] border-b border-slate-200/70 dark:border-slate-800/80">
-          <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-brand-200/35 dark:bg-brand-600/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-emerald-200/30 dark:bg-limeaccent-400/15 blur-3xl" />
+        {/* HERO SECTION — Editorial Luxury Split */}
+        <section className="relative overflow-hidden bg-[#FAFAF8] dark:bg-[#0B0F14] border-b border-black/[0.06] dark:border-white/[0.07]">
+          <div className="pointer-events-none absolute -top-32 right-0 h-96 w-96 rounded-full bg-emerald-500/[0.07] dark:bg-emerald-400/[0.07] blur-3xl" />
 
-          <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-20 lg:px-8">
-            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+          <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <motion.div
-                  initial={{ opacity: 1, y: 10 }}
+                  initial={{ opacity: 1, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35 }}
-                  className="inline-flex items-center gap-2 rounded-full border border-brand-200 dark:border-brand-500/40 bg-brand-50 dark:bg-[#191538] px-3.5 py-1.5 text-xs font-semibold text-brand-800 dark:text-limeaccent-300 shadow-sm"
+                  transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
+                  className="inline-flex items-center gap-2 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#121821] px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.04em] text-emerald-800 dark:text-emerald-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-brand-600 dark:text-limeaccent-400" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                   <span>
                     {t(
                       `${location.area} பகுதிக்கான நேரடிச் சலுகைகள்`,
-                      `Live hyperlocal deals around ${location.area}`
+                      `Live hyperlocal deals · ${location.area}`
                     )}
                   </span>
                 </motion.div>
 
                 <motion.h1
-                  initial={{ opacity: 1, y: 12 }}
+                  initial={{ opacity: 1, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                  className="mt-5 text-3xl font-extrabold tracking-tight text-navy-900 dark:text-white sm:text-4xl lg:text-5xl leading-[1.22]"
+                  transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1] }}
+                  className="mt-6 text-4xl font-extrabold tracking-[-0.035em] text-[#111827] dark:text-white sm:text-5xl lg:text-[3.5rem] leading-[1.12]"
                 >
-                  {t('அருகிலுள்ள கடைகளில் ', 'Discover ')}
-                  <span className="bg-gradient-to-r from-brand-600 to-violet-500 dark:from-brand-400 dark:to-limeaccent-400 bg-clip-text text-transparent">
-                    {t('சிறந்த சலுகைகளைக்', 'amazing discounts')}
+                  {t('அருகிலுள்ள கடைகளில் ', 'Fresh local deals, ')}
+                  <span className="text-emerald-700 dark:text-emerald-400">
+                    {t('சிறந்த சலுகைகளைக்', 'before they expire')}
                   </span>{' '}
-                  {t('கண்டறியுங்கள்!', 'from shops near you!')}
+                  {t('கண்டறியுங்கள்.', '')}
                 </motion.h1>
 
                 <motion.p
-                  initial={{ opacity: 1, y: 10 }}
+                  initial={{ opacity: 1, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.38 }}
-                  className="mt-4 max-w-xl text-base text-slate-600 dark:text-slate-300 leading-relaxed"
+                  transition={{ duration: 0.45 }}
+                  className="mt-5 max-w-[54ch] text-base sm:text-[17px] text-stone-600 dark:text-slate-300 leading-relaxed"
                 >
                   {t(
                     'பணத்தைச் சேமியுங்கள். பொருட்கள் வீணாவதைத் தடுக்க உதவுங்கள். ஆன்லைன் கட்டணம் தேவையில்லை — முன்பதிவு செய்து நேரடியாகக் கடையில் பெற்றுக்கொள்ளலாம்.',
-                    'Save money and help prevent food & product waste. No online payments — reserve in seconds and pay directly at the shop.'
+                    'Save money on quality groceries from trusted neighbourhood shops. Reserve in seconds and pay directly at the counter.'
                   )}
                 </motion.p>
 
-                {/* Location-based search bar */}
+                {/* Double-Bezel Search Bar */}
                 <motion.form
                   onSubmit={handleSearch}
                   initial={{ opacity: 1, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.38 }}
-                  className="mt-7 rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-2 shadow-card"
+                  transition={{ duration: 0.45 }}
+                  className="mt-8 bezel-shell"
                 >
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                  <div className="bezel-core p-2 grid grid-cols-1 gap-2 sm:grid-cols-12">
                     <div className="relative sm:col-span-5">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" strokeWidth={1.6} />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder={t('பொருள் அல்லது கடையைத் தேட...', 'Search product or shop...')}
-                        className="w-full rounded-xl bg-slate-50/80 dark:bg-[#0D1526] py-2.5 pl-9 pr-3 text-sm text-navy-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-brand-500/25"
+                        className="w-full rounded-xl bg-stone-50 dark:bg-[#0D131C] py-3 pl-10 pr-3 text-sm text-[#111827] dark:text-white placeholder:text-stone-400 outline-none focus:ring-2 focus:ring-emerald-600/20"
                       />
                     </div>
                     <div className="sm:col-span-3">
@@ -208,7 +207,7 @@ export default function HomePage() {
                         value={selectedCategory}
                         onChange={(e) => setSelectedCategory(e.target.value)}
                         aria-label="வகை தேர்வு"
-                        className="w-full rounded-xl bg-slate-50/80 dark:bg-[#0D1526] px-3 py-2.5 text-xs font-medium text-navy-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-brand-500/25"
+                        className="w-full rounded-xl bg-stone-50 dark:bg-[#0D131C] px-3 py-3 text-xs font-medium text-[#111827] dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-600/20"
                       >
                         <option value="">{t('அனைத்து வகைகள்', 'All Categories')}</option>
                         {CATEGORIES.map((cat) => (
@@ -223,108 +222,71 @@ export default function HomePage() {
                         type="button"
                         onClick={() => setLocOpen(true)}
                         title={t('இருப்பிடத்தை மாற்று', 'Change location')}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#18233C] text-brand-600 dark:text-limeaccent-400 transition hover:bg-brand-50 dark:hover:bg-[#1F2D4D]"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#171F2B] text-emerald-700 dark:text-emerald-400 transition hover:bg-stone-50 dark:hover:bg-[#1F2937]"
                       >
-                        <MapPin className="h-4 w-4" />
+                        <MapPin className="h-4 w-4" strokeWidth={1.75} />
                       </button>
-                      <button type="submit" className="btn-primary w-full py-2.5 text-xs font-bold">
-                        {t('சலுகைகளைப் பார்', 'Explore Deals')}
-                        <ArrowRight className="h-3.5 w-3.5" />
+                      <button
+                        type="submit"
+                        className="group btn-primary w-full justify-between pl-5 pr-1.5 py-1.5 text-xs font-bold"
+                      >
+                        <span>{t('சலுகைகளைப் பார்', 'Explore Deals')}</span>
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 dark:bg-black/15 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                          <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+                        </span>
                       </button>
                     </div>
                   </div>
                 </motion.form>
 
-                {/* Trust metrics */}
-                <motion.div
-                  initial={{ opacity: 1 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.3 }}
-                  className="mt-7 grid grid-cols-3 gap-4 max-w-md"
-                >
+                {/* Tabular Trust Metrics */}
+                <div className="mt-9 flex flex-wrap gap-8 border-t border-black/[0.06] dark:border-white/[0.07] pt-6 tabular-nums">
                   <div>
-                    <p className="text-2xl font-extrabold text-navy-900 dark:text-white font-latin">
+                    <p className="text-2xl font-bold text-[#111827] dark:text-white font-latin">
                       <AnimatedCounter value={activeDealsTotal} />
                     </p>
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <p className="text-xs font-medium text-stone-500 dark:text-slate-400">
                       {t('அருகிலுள்ள சலுகைகள்', 'Live deals nearby')}
                     </p>
                   </div>
                   <div>
-                    <p className="text-2xl font-extrabold text-emerald-600 dark:text-limeaccent-400 font-latin">
+                    <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 font-latin">
                       <AnimatedCounter value={avgDiscount} suffix="%" />
                     </p>
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <p className="text-xs font-medium text-stone-500 dark:text-slate-400">
                       {t('சராசரி சேமிப்பு', 'Avg. savings')}
                     </p>
                   </div>
                   <div>
-                    <p className="text-2xl font-extrabold text-brand-600 dark:text-brand-400 font-latin">
+                    <p className="text-2xl font-bold text-[#111827] dark:text-white font-latin">
                       <AnimatedCounter value={shops.length} />
                     </p>
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <p className="text-xs font-medium text-stone-500 dark:text-slate-400">
                       {t('சரிபார்க்கப்பட்ட கடைகள்', 'Verified shops')}
                     </p>
                   </div>
-                </motion.div>
+                </div>
               </div>
 
-              {/* Right visual showcase */}
+              {/* Right visual: Double-Bezel Framed Photography */}
               <div className="lg:col-span-5 relative hidden lg:block">
-                <motion.div
-                  initial={{ opacity: 1, scale: 0.98 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.35 }}
-                  className="relative"
-                >
-                  <div className="overflow-hidden rounded-3xl border-4 border-white dark:border-slate-800 shadow-2xl">
+                <div className="bezel-shell">
+                  <div className="relative overflow-hidden rounded-[calc(2rem-0.375rem)] bg-stone-200 dark:bg-slate-800">
                     <img
                       src="https://images.unsplash.com/photo-1542838132-92c53300491e?w=900&auto=format&fit=crop&q=80"
                       alt="உள்ளூர் கடை பொருட்கள்"
-                      className="h-[380px] w-full object-cover"
+                      className="h-[420px] w-full object-cover"
                     />
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-6 text-white">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-300">
+                        {t('நேரடிச் சேமிப்பு', 'Save More. Waste Less.')}
+                      </p>
+                      <p className="mt-1 text-lg font-bold leading-snug">
+                        {t('இன்று கடைகளில் புதிய தள்ளுபடிகள் தயாராக உள்ளன.', 'Fresh markdowns waiting at stores around you.')}
+                      </p>
+                    </div>
                   </div>
-
-                  <motion.div
-                    animate={{ y: [0, -8, 0] }}
-                    transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
-                    className="absolute -left-8 top-8 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-white/95 dark:bg-[#111A2E]/95 p-3.5 shadow-card backdrop-blur-md"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 dark:bg-limeaccent-400/20 text-emerald-700 dark:text-limeaccent-300 font-extrabold text-sm font-latin">
-                        50%
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-navy-900 dark:text-white font-latin">
-                          Artisan Sourdough
-                        </p>
-                        <p className="text-[11px] text-emerald-600 dark:text-limeaccent-400 font-semibold font-latin">
-                          ₹90 <span className="text-slate-400 line-through">₹180</span> · 0.8 km
-                        </p>
-                      </div>
-                    </div>
-                  </motion.div>
-
-                  <motion.div
-                    animate={{ y: [0, 8, 0] }}
-                    transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut', delay: 0.6 }}
-                    className="absolute -right-6 bottom-10 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-white/95 dark:bg-[#111A2E]/95 p-3.5 shadow-card backdrop-blur-md"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300">
-                        <TrendingDown className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-navy-900 dark:text-white">
-                          ஆன்லைன் கட்டணம் இல்லை
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          கடையில் நேரில் செலுத்திப் பெறுங்கள்
-                        </p>
-                      </div>
-                    </div>
-                  </motion.div>
-                </motion.div>
+                </div>
               </div>
             </div>
           </div>
