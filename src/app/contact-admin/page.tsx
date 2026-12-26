@@ -22,6 +22,8 @@ export default function ContactAdminPage() {
   const { lang } = useLanguage();
   const isEn = lang === 'en';
   const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [form, setForm] = useState({
     ownerName: '',
     shopName: '',
@@ -36,9 +38,11 @@ export default function ContactAdminPage() {
     notes: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const req = submitStoreRequest({
+    setSubmitting(true);
+    setSubmitError('');
+    const payload = {
       ownerName: form.ownerName.trim(),
       shopName: form.shopName.trim(),
       email: form.email.trim(),
@@ -50,8 +54,29 @@ export default function ContactAdminPage() {
       pincode: form.pincode.trim(),
       openingHours: form.openingHours.trim(),
       notes: form.notes.trim() || undefined,
-    });
-    setSubmittedId(req.id);
+    };
+    try {
+      const res = await fetch('/api/store-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSubmitError(data.error || 'Could not submit store request to server.');
+        return;
+      }
+      submitStoreRequest(payload);
+      setSubmittedId(data.request?.id || 'REQ-SAVED');
+    } catch {
+      setSubmitError(
+        isEn
+          ? 'Network error: failed to reach server. Please check your connection and try again.'
+          : 'இணைப்புப் பிழை: சேவையகத்தைத் தொடர்பு கொள்ள முடியவில்லை. மீண்டும் முயற்சிக்கவும்.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -235,8 +260,20 @@ export default function ContactAdminPage() {
                     <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input-field mt-1" placeholder={isEn ? 'Brief details about your store...' : 'உங்கள் கடை பற்றிய விவரம்...'} />
                   </div>
 
-                  <button type="submit" className="btn-primary w-full py-3">
-                    {isEn ? 'Send Request to Admin' : 'கோரிக்கையை நிர்வாகிக்கு அனுப்பு'}
+                  {submitError && (
+                    <p className="rounded-lg border border-red-400/50 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300">
+                      {submitError}
+                    </p>
+                  )}
+
+                  <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
+                    {submitting
+                      ? isEn
+                        ? 'Submitting...'
+                        : 'அனுப்புகிறது...'
+                      : isEn
+                        ? 'Send Request to Admin'
+                        : 'கோரிக்கையை நிர்வாகிக்கு அனுப்பு'}
                   </button>
                 </form>
               )}

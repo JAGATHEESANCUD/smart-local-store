@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Lock, ShieldCheck } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -10,7 +9,6 @@ import { NearSaveLogo } from '@/components/ui/NearSaveLogo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -30,7 +28,7 @@ export default function AdminLoginPage() {
         setError('Supabase client is unavailable. Check NEXT_PUBLIC_SUPABASE_URL and anon key.');
         return;
       }
-      const { error: signErr } = await supabase.auth.signInWithPassword({
+      const { data, error: signErr } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
@@ -38,8 +36,12 @@ export default function AdminLoginPage() {
         setError(signErr.message);
         return;
       }
-      router.push('/admin');
-      router.refresh();
+      if (!data.session) {
+        setError('Login succeeded, but no session cookie was created.');
+        return;
+      }
+      // Full navigation ensures fresh Supabase SSR auth cookies are sent to middleware.ts on HTTPS
+      window.location.assign('/admin');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
     } finally {

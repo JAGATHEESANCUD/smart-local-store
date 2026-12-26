@@ -73,21 +73,24 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = createSupabaseAdminClient();
-    const { data: users, error: usersErr } = await admin
-      .from('users')
-      .select('id, full_name, email, phone, role, created_at')
-      .eq('role', 'shopkeeper')
-      .order('created_at', { ascending: false });
+    const [{ data: users }, { data: shops }, { data: requests, error: reqErr }] =
+      await Promise.all([
+        admin
+          .from('users')
+          .select('id, full_name, email, phone, role, created_at')
+          .eq('role', 'shopkeeper')
+          .order('created_at', { ascending: false }),
+        admin
+          .from('shops')
+          .select('id, owner_id, name, category, area, city, phone, address, pincode, opening_hours, is_approved, created_at')
+          .order('created_at', { ascending: false }),
+        admin
+          .from('store_requests')
+          .select('*')
+          .order('created_at', { ascending: false }),
+      ]);
 
-    if (usersErr) {
-      return NextResponse.json({ error: usersErr.message }, { status: 500 });
-    }
-
-    const { data: shops } = await admin
-      .from('shops')
-      .select('id, owner_id, name, category, area, city, phone, is_approved');
-
-    const shopMap = new Map((shops || []).map((s) => [s.owner_id, s]));
+    const shopByOwner = new Map((shops || []).map((s) => [s.owner_id, s]));
 
     const shopkeepers = (users || []).map((u) => ({
       id: u.id,
@@ -95,13 +98,18 @@ export async function GET(request: NextRequest) {
       email: u.email,
       phone: u.phone || '',
       createdAt: u.created_at,
-      shop: shopMap.get(u.id) || null,
+      shop: shopByOwner.get(u.id) || null,
     }));
 
-    return NextResponse.json({ shopkeepers });
+    return NextResponse.json({
+      shopkeepers,
+      shops: shops || [],
+      requests: reqErr ? [] : requests || [],
+      requestsMigrationMissing: Boolean(reqErr),
+    });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to load shopkeepers' },
+      { error: err instanceof Error ? err.message : 'Failed to load admin data.' },
       { status: 500 }
     );
   }
@@ -115,6 +123,60 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
+    const action = String(body.action || 'create_shopkeeper');
+    const admin = createSupabaseAdminClient();
+
+    if (action === 'reject_request') {
+      const requestId = String(body.requestId || '').trim();
+      if (!requestId) {
+        return NextResponse.json({ error: 'requestId is required.' }, { status: 400 });
+      }
+      const { error } = await admin
+        .from('store_requests')
+        .update({ status: 'rejected' })
+        .eq('id', requestId);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'create_shop') {
+      const shopName = String(body.shopName || '').trim();
+      const category = String(body.category || 'Supermarket').trim();
+      const area = String(body.area || '').trim();
+      const city = String(body.city || 'Chennai').trim();
+      const address = String(body.address || `${area}, ${city}`).trim();
+      const phone = String(body.phone || '').trim();
+      const pincode = String(body.pincode || '600001').trim();
+      const openingHours = String(body.openingHours || '8:00 AM – 9:30 PM').trim();
+
+      if (!shopName) {
+        return NextResponse.json({ error: 'Shop name is required.' }, { status: 400 });
+      }
+
+      const { data: shop, error: shopErr } = await admin
+        .from('shops')
+        .insert({
+          owner_id: auth.adminUser.id,
+          name: shopName,
+          category,
+          address,
+          area: area || city,
+          city,
+          pincode,
+          phone: phone || 'N/A',
+          opening_hours: openingHours,
+          latitude: 13.0418,
+          longitude: 80.2341,
+          is_approved: true,
+        })
+        .select()
+        .single();
+
+      if (shopErr) return NextResponse.json({ error: shopErr.message }, { status: 500 });
+      return NextResponse.json({ ok: true, shop }, { status: 201 });
+    }
+
+    // Default: create shopkeeper account + linked shop (optionally approving a store_request)
     const fullName = String(body.fullName || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
@@ -126,6 +188,7 @@ export async function POST(request: NextRequest) {
     const city = String(body.city || 'Chennai').trim();
     const pincode = String(body.pincode || '600001').trim();
     const openingHours = String(body.openingHours || '8:00 AM – 9:30 PM').trim();
+    const requestId = body.requestId ? String(body.requestId).trim() : null;
 
     if (!fullName || !email || password.length < 8 || !shopName) {
       return NextResponse.json(
@@ -134,9 +197,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const admin = createSupabaseAdminClient();
-
-    // 1. Create Supabase Auth account
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
       email,
       password,
@@ -152,8 +212,6 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = created.user.id;
-
-    // 2. Insert users profile row
     const { error: profileErr } = await admin.from('users').upsert({
       id: userId,
       full_name: fullName,
@@ -167,20 +225,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: profileErr.message }, { status: 500 });
     }
 
-    // 3. Create linked shop row
-    const slug = `${shopName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}-${Date.now().toString(36)}`;
     const { data: shop, error: shopErr } = await admin
       .from('shops')
       .insert({
         owner_id: userId,
         name: shopName,
-        slug,
         category,
         address: address || `${area}, ${city}`,
         area: area || city,
         city,
         pincode,
-        phone,
+        phone: phone || 'N/A',
         opening_hours: openingHours,
         latitude: 13.0418,
         longitude: 80.2341,
@@ -196,10 +251,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (requestId) {
+      await admin
+        .from('store_requests')
+        .update({ status: 'approved' })
+        .eq('id', requestId);
+    }
+
     return NextResponse.json({ ok: true, id: userId, shop }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to create shopkeeper.' },
+      { error: err instanceof Error ? err.message : 'Admin action failed.' },
       { status: 500 }
     );
   }
@@ -213,22 +275,27 @@ export async function DELETE(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const userId = String(body.userId || '').trim();
     const confirmText = String(body.confirmText || '').trim();
-
-    if (!userId) {
-      return NextResponse.json({ error: 'userId is required.' }, { status: 400 });
-    }
     if (confirmText.toUpperCase() !== 'DELETE') {
       return NextResponse.json(
-        { error: 'Confirmation required: type DELETE to remove an account.' },
+        { error: 'Confirmation required: type DELETE to confirm removal.' },
         { status: 400 }
       );
     }
 
     const admin = createSupabaseAdminClient();
 
-    // Prevent deleting self
+    if (body.shopId) {
+      const shopId = String(body.shopId).trim();
+      const { error } = await admin.from('shops').delete().eq('id', shopId);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ ok: true, deletedShopId: shopId });
+    }
+
+    const userId = String(body.userId || '').trim();
+    if (!userId) {
+      return NextResponse.json({ error: 'userId or shopId is required.' }, { status: 400 });
+    }
     if (userId === auth.adminUser.id) {
       return NextResponse.json(
         { error: 'You cannot delete your own active admin account.' },
@@ -236,19 +303,15 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    // Delete linked shops first, then profile, then Auth user
     await admin.from('shops').delete().eq('owner_id', userId);
     await admin.from('users').delete().eq('id', userId);
     const { error: delErr } = await admin.auth.admin.deleteUser(userId);
-
-    if (delErr) {
-      return NextResponse.json({ error: delErr.message }, { status: 500 });
-    }
+    if (delErr) return NextResponse.json({ error: delErr.message }, { status: 500 });
 
     return NextResponse.json({ ok: true, deletedUserId: userId });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to remove shopkeeper.' },
+      { error: err instanceof Error ? err.message : 'Failed to remove record.' },
       { status: 500 }
     );
   }

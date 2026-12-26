@@ -6,12 +6,15 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardList,
   LogOut,
+  PlusCircle,
   RefreshCw,
   ShieldCheck,
   Store,
   Trash2,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { NearSaveLogo } from '@/components/ui/NearSaveLogo';
@@ -19,21 +22,46 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { SHOP_CATEGORIES } from '@/lib/utils';
 
+type AdminTab = 'shopkeepers' | 'shops' | 'requests';
+
+interface ShopRow {
+  id: string;
+  owner_id: string;
+  name: string;
+  category: string;
+  area: string;
+  city: string;
+  phone: string;
+  address?: string;
+  pincode?: string;
+  opening_hours?: string;
+  is_approved: boolean;
+}
+
 interface AdminShopkeeperRow {
   id: string;
   fullName: string;
   email: string;
   phone: string;
   createdAt: string;
-  shop: {
-    id: string;
-    name: string;
-    category: string;
-    area: string;
-    city: string;
-    phone: string;
-    is_approved: boolean;
-  } | null;
+  shop: ShopRow | null;
+}
+
+interface StoreRequestRow {
+  id: string;
+  owner_name: string;
+  shop_name: string;
+  email: string;
+  phone: string;
+  category: string;
+  address: string;
+  area: string;
+  city: string;
+  pincode: string;
+  opening_hours: string;
+  notes?: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
 }
 
 const EMPTY_FORM = {
@@ -50,23 +78,49 @@ const EMPTY_FORM = {
   openingHours: '8:00 AM – 9:30 PM',
 };
 
+const EMPTY_SHOP_FORM = {
+  shopName: '',
+  category: SHOP_CATEGORIES[0] as string,
+  address: '',
+  area: '',
+  city: 'Chennai',
+  pincode: '600001',
+  phone: '',
+  openingHours: '8:00 AM – 9:30 PM',
+};
+
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const [rows, setRows] = useState<AdminShopkeeperRow[]>([]);
+  const [tab, setTab] = useState<AdminTab>('shopkeepers');
+  const [shopkeepers, setShopkeepers] = useState<AdminShopkeeperRow[]>([]);
+  const [shops, setShops] = useState<ShopRow[]>([]);
+  const [requests, setRequests] = useState<StoreRequestRow[]>([]);
+  const [migrationMissing, setMigrationMissing] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
   const [form, setForm] = useState(EMPTY_FORM);
+  const [shopForm, setShopForm] = useState(EMPTY_SHOP_FORM);
 
-  // Confirmation modals to prevent accidental clicks
+  // Confirmation modals
   const [confirmCreateOpen, setConfirmCreateOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [confirmShopCreateOpen, setConfirmShopCreateOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const [deleteTarget, setDeleteTarget] = useState<AdminShopkeeperRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { kind: 'shopkeeper'; id: string; label: string; email: string }
+    | { kind: 'shop'; id: string; label: string }
+    | null
+  >(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
-  const [deleting, setDeleting] = useState(false);
 
-  const loadShopkeepers = useCallback(async () => {
+  const [approveTarget, setApproveTarget] = useState<StoreRequestRow | null>(null);
+  const [approvePassword, setApprovePassword] = useState('');
+  const [rejectTarget, setRejectTarget] = useState<StoreRequestRow | null>(null);
+
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -77,11 +131,13 @@ export default function AdminDashboardPage() {
           router.push('/admin/login');
           return;
         }
-        setError(data.error || 'Failed to load shopkeepers.');
-        setRows([]);
-      } else {
-        setRows(data.shopkeepers || []);
+        setError(data.error || 'Failed to load admin data.');
+        return;
       }
+      setShopkeepers(data.shopkeepers || []);
+      setShops(data.shops || []);
+      setRequests(data.requests || []);
+      setMigrationMissing(Boolean(data.requestsMigrationMissing));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Network error.');
     } finally {
@@ -90,74 +146,158 @@ export default function AdminDashboardPage() {
   }, [router]);
 
   useEffect(() => {
-    void loadShopkeepers();
-  }, [loadShopkeepers]);
+    void loadData();
+  }, [loadData]);
 
-  const handleOpenCreateConfirm = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccessMsg('');
-    if (form.password.length < 8) {
-      setError('Password must be at least 8 characters.');
-      return;
-    }
-    setConfirmCreateOpen(true);
-  };
-
-  const handleConfirmedCreate = async () => {
-    setCreating(true);
+  const handleConfirmedCreateShopkeeper = async () => {
+    setBusy(true);
     setError('');
     setSuccessMsg('');
     try {
       const res = await fetch('/api/admin/shopkeepers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ action: 'create_shopkeeper', ...form }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not create shopkeeper account.');
       } else {
-        setSuccessMsg(`Created shopkeeper account for "${form.fullName}" (${form.email}).`);
+        setSuccessMsg(`Created shopkeeper "${form.fullName}" and shop "${form.shopName}".`);
         setForm(EMPTY_FORM);
-        await loadShopkeepers();
+        await loadData();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Network error.');
     } finally {
-      setCreating(false);
+      setBusy(false);
       setConfirmCreateOpen(false);
     }
   };
 
-  const handleConfirmedDelete = async () => {
-    if (!deleteTarget) return;
-    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return;
-    setDeleting(true);
+  const handleConfirmedCreateShop = async () => {
+    setBusy(true);
     setError('');
     setSuccessMsg('');
     try {
       const res = await fetch('/api/admin/shopkeepers', {
-        method: 'DELETE',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: deleteTarget.id,
-          confirmText: deleteConfirmText.trim(),
-        }),
+        body: JSON.stringify({ action: 'create_shop', ...shopForm }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Failed to delete shopkeeper account.');
+        setError(data.error || 'Could not create shop.');
       } else {
-        setSuccessMsg(`Removed shopkeeper account "${deleteTarget.email}".`);
-        await loadShopkeepers();
+        setSuccessMsg(`Added new shop "${shopForm.shopName}".`);
+        setShopForm(EMPTY_SHOP_FORM);
+        await loadData();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Network error.');
     } finally {
-      setDeleting(false);
+      setBusy(false);
+      setConfirmShopCreateOpen(false);
+    }
+  };
+
+  const handleConfirmedDelete = async () => {
+    if (!deleteTarget || deleteConfirmText.trim().toUpperCase() !== 'DELETE') return;
+    setBusy(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const payload =
+        deleteTarget.kind === 'shopkeeper'
+          ? { userId: deleteTarget.id, confirmText: 'DELETE' }
+          : { shopId: deleteTarget.id, confirmText: 'DELETE' };
+      const res = await fetch('/api/admin/shopkeepers', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to delete record.');
+      } else {
+        setSuccessMsg(`Removed "${deleteTarget.label}".`);
+        await loadData();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Network error.');
+    } finally {
+      setBusy(false);
       setDeleteTarget(null);
       setDeleteConfirmText('');
+    }
+  };
+
+  const handleApproveRequest = async () => {
+    if (!approveTarget || approvePassword.length < 8) return;
+    setBusy(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch('/api/admin/shopkeepers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create_shopkeeper',
+          requestId: approveTarget.id,
+          fullName: approveTarget.owner_name,
+          email: approveTarget.email,
+          password: approvePassword,
+          phone: approveTarget.phone,
+          shopName: approveTarget.shop_name,
+          category: approveTarget.category,
+          address: approveTarget.address,
+          area: approveTarget.area,
+          city: approveTarget.city,
+          pincode: approveTarget.pincode,
+          openingHours: approveTarget.opening_hours,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to approve request.');
+      } else {
+        setSuccessMsg(
+          `Approved request: created account for ${approveTarget.email} and shop "${approveTarget.shop_name}".`
+        );
+        await loadData();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Network error.');
+    } finally {
+      setBusy(false);
+      setApproveTarget(null);
+      setApprovePassword('');
+    }
+  };
+
+  const handleRejectRequest = async () => {
+    if (!rejectTarget) return;
+    setBusy(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch('/api/admin/shopkeepers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reject_request', requestId: rejectTarget.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to reject request.');
+      } else {
+        setSuccessMsg(`Rejected request from "${rejectTarget.shop_name}".`);
+        await loadData();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Network error.');
+    } finally {
+      setBusy(false);
+      setRejectTarget(null);
     }
   };
 
@@ -168,12 +308,13 @@ export default function AdminDashboardPage() {
     } catch {
       // Ignore
     }
-    router.push('/admin/login');
+    window.location.assign('/admin/login');
   };
+
+  const pendingCount = requests.filter((r) => r.status === 'pending').length;
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      {/* Header */}
       <header className="glass-nav sticky top-0 z-40">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
@@ -187,7 +328,7 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => void loadShopkeepers()}
+              onClick={() => void loadData()}
               className="btn-secondary min-h-0 py-2 px-3 text-xs"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
@@ -205,11 +346,39 @@ export default function AdminDashboardPage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--text)]">Admin Shopkeeper Management</h1>
-          <p className="text-sm text-[var(--text-muted)] mt-1">
-            Create or remove shopkeeper accounts securely. Every action requires explicit confirmation to prevent accidental changes.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[var(--text)]">Admin Management Console</h1>
+            <p className="text-sm text-[var(--text-muted)] mt-1">
+              Manage shopkeeper accounts, available shops, and incoming registration requests. All destructive actions require typing <code className="font-mono">DELETE</code>.
+            </p>
+          </div>
+
+          <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shrink-0">
+            {(
+              [
+                { key: 'shopkeepers', label: `Shopkeepers (${shopkeepers.length})`, icon: Users },
+                { key: 'shops', label: `Shops (${shops.length})`, icon: Store },
+                { key: 'requests', label: `Requests (${pendingCount})`, icon: ClipboardList },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                    tab === item.key
+                      ? 'bg-[var(--primary)] text-[var(--btn-text)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" /> {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {error && (
@@ -224,277 +393,410 @@ export default function AdminDashboardPage() {
             <span>{successMsg}</span>
           </div>
         )}
+        {migrationMissing && (
+          <div className="rounded-xl border border-amber-400/50 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>
+              Run <code>supabase/migrations/004_store_requests.sql</code> in Supabase SQL Editor to enable incoming shopkeeper requests from <code>/contact-admin</code>.
+            </span>
+          </div>
+        )}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          {/* Create Shopkeeper Form */}
-          <div className="lg:col-span-5 card-surface p-6">
-            <div className="flex items-center gap-2 mb-4">
-              <UserPlus className="h-5 w-5 text-[var(--primary)]" />
-              <h2 className="text-base font-bold text-[var(--text)]">Create New Shopkeeper</h2>
-            </div>
-            <form onSubmit={handleOpenCreateConfirm} className="space-y-3">
-              <div>
-                <label className="text-xs font-semibold text-[var(--text-muted)]">Shopkeeper Full Name *</label>
+        {/* TAB 1: SHOPKEEPERS */}
+        {tab === 'shopkeepers' && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+            <div className="lg:col-span-5 card-surface p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <UserPlus className="h-5 w-5 text-[var(--primary)]" />
+                <h2 className="text-base font-bold text-[var(--text)]">Create Shopkeeper Account</h2>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setError('');
+                  if (form.password.length < 8) {
+                    setError('Password must be at least 8 characters.');
+                    return;
+                  }
+                  setConfirmCreateOpen(true);
+                }}
+                className="space-y-3"
+              >
                 <input
                   required
                   value={form.fullName}
                   onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                  placeholder="e.g. Ramesh Iyer"
-                  className="input-field mt-1"
+                  placeholder="Shopkeeper Full Name *"
+                  className="input-field"
                 />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-[var(--text-muted)]">Email *</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     type="email"
                     required
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder="shop@example.com"
-                    className="input-field mt-1"
+                    placeholder="Email *"
+                    className="input-field"
                   />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-[var(--text-muted)]">Phone</label>
                   <input
                     type="tel"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    placeholder="+91 98400 00000"
-                    className="input-field mt-1"
+                    placeholder="Phone"
+                    className="input-field"
                   />
                 </div>
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-[var(--text-muted)]">Initial Password (min 8 chars) *</label>
                 <input
                   type="password"
                   required
                   minLength={8}
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder="Minimum 8 characters"
-                  className="input-field mt-1"
+                  placeholder="Initial Password (min 8 chars) *"
+                  className="input-field"
                 />
-              </div>
-              <div className="pt-2 border-t border-[var(--border)]">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">Shop Name *</label>
                 <input
                   required
                   value={form.shopName}
                   onChange={(e) => setForm({ ...form, shopName: e.target.value })}
-                  placeholder="e.g. Sri Murugan Mart"
-                  className="input-field mt-1"
+                  placeholder="Shop Name *"
+                  className="input-field"
                 />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-[var(--text-muted)]">Category</label>
+                <div className="grid grid-cols-2 gap-3">
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="input-field mt-1"
+                    className="input-field"
                   >
                     {SHOP_CATEGORIES.map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-[var(--text-muted)]">Area</label>
                   <input
                     value={form.area}
                     onChange={(e) => setForm({ ...form, area: e.target.value })}
-                    placeholder="e.g. T. Nagar"
-                    className="input-field mt-1"
+                    placeholder="Area"
+                    className="input-field"
                   />
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-[var(--text-muted)]">City</label>
-                  <input
-                    value={form.city}
-                    onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    className="input-field mt-1"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="City" className="input-field" />
+                  <input value={form.pincode} onChange={(e) => setForm({ ...form, pincode: e.target.value })} placeholder="PIN Code" className="input-field" />
                 </div>
-                <div>
-                  <label className="text-xs font-semibold text-[var(--text-muted)]">PIN Code</label>
-                  <input
-                    value={form.pincode}
-                    onChange={(e) => setForm({ ...form, pincode: e.target.value })}
-                    className="input-field mt-1"
-                  />
-                </div>
-              </div>
-
-              <button type="submit" className="btn-primary w-full mt-2">
-                <UserPlus className="h-4 w-4" /> Review & Create Account
-              </button>
-            </form>
-          </div>
-
-          {/* Shopkeepers List */}
-          <div className="lg:col-span-7 card-surface p-6 min-w-0">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <div className="flex items-center gap-2">
-                <Store className="h-5 w-5 text-[var(--primary)]" />
-                <h2 className="text-base font-bold text-[var(--text)]">
-                  Shopkeeper Accounts ({rows.length})
-                </h2>
-              </div>
+                <button type="submit" className="btn-primary w-full">
+                  <UserPlus className="h-4 w-4" /> Review & Create Account
+                </button>
+              </form>
             </div>
 
-            {loading ? (
-              <div className="py-12 text-center text-sm text-[var(--text-muted)]">Loading accounts...</div>
-            ) : rows.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[var(--border)] p-10 text-center text-sm text-[var(--text-muted)]">
-                No shopkeeper accounts found. Create one using the form on the left.
+            <div className="lg:col-span-7 card-surface p-6 min-w-0">
+              <h2 className="text-base font-bold text-[var(--text)] mb-4">
+                Active Shopkeepers ({shopkeepers.length})
+              </h2>
+              {loading ? (
+                <p className="py-10 text-center text-sm text-[var(--text-muted)]">Loading...</p>
+              ) : shopkeepers.length === 0 ? (
+                <p className="py-10 text-center text-sm text-[var(--text-muted)]">
+                  No shopkeeper accounts yet. Create one on the left or approve a pending request.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {shopkeepers.map((row) => (
+                    <div key={row.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm truncate">{row.fullName}</p>
+                        <p className="text-xs text-[var(--text-muted)] truncate">{row.email}</p>
+                        {row.shop && (
+                          <p className="mt-1 text-xs font-medium text-[var(--primary)] truncate">
+                            {row.shop.name} · {row.shop.category} · {row.shop.area}, {row.shop.city}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteTarget({
+                            kind: 'shopkeeper',
+                            id: row.id,
+                            label: row.fullName,
+                            email: row.email,
+                          });
+                          setDeleteConfirmText('');
+                        }}
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-300 hover:bg-red-500 hover:text-white transition"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remove Account
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: SHOPS */}
+        {tab === 'shops' && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+            <div className="lg:col-span-5 card-surface p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <PlusCircle className="h-5 w-5 text-[var(--primary)]" />
+                <h2 className="text-base font-bold text-[var(--text)]">Add New Shop</h2>
               </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setConfirmShopCreateOpen(true);
+                }}
+                className="space-y-3"
+              >
+                <input required value={shopForm.shopName} onChange={(e) => setShopForm({ ...shopForm, shopName: e.target.value })} placeholder="Shop Name *" className="input-field" />
+                <select value={shopForm.category} onChange={(e) => setShopForm({ ...shopForm, category: e.target.value })} className="input-field">
+                  {SHOP_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <input value={shopForm.address} onChange={(e) => setShopForm({ ...shopForm, address: e.target.value })} placeholder="Street Address" className="input-field" />
+                <div className="grid grid-cols-2 gap-3">
+                  <input value={shopForm.area} onChange={(e) => setShopForm({ ...shopForm, area: e.target.value })} placeholder="Area" className="input-field" />
+                  <input value={shopForm.city} onChange={(e) => setShopForm({ ...shopForm, city: e.target.value })} placeholder="City" className="input-field" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <input value={shopForm.phone} onChange={(e) => setShopForm({ ...shopForm, phone: e.target.value })} placeholder="Phone" className="input-field" />
+                  <input value={shopForm.pincode} onChange={(e) => setShopForm({ ...shopForm, pincode: e.target.value })} placeholder="PIN Code" className="input-field" />
+                </div>
+                <button type="submit" className="btn-primary w-full">
+                  <Store className="h-4 w-4" /> Review & Add Shop
+                </button>
+              </form>
+            </div>
+
+            <div className="lg:col-span-7 card-surface p-6 min-w-0">
+              <h2 className="text-base font-bold text-[var(--text)] mb-4">
+                Available Shops ({shops.length})
+              </h2>
+              {loading ? (
+                <p className="py-10 text-center text-sm text-[var(--text-muted)]">Loading...</p>
+              ) : shops.length === 0 ? (
+                <p className="py-10 text-center text-sm text-[var(--text-muted)]">
+                  No shops in database yet. Add a shop on the left.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {shops.map((shop) => (
+                    <div key={shop.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm truncate">{shop.name}</p>
+                        <p className="text-xs text-[var(--text-muted)] truncate">
+                          {shop.category} · {shop.area}, {shop.city} {shop.pincode ? `· ${shop.pincode}` : ''}
+                        </p>
+                        {shop.phone && <p className="text-xs text-[var(--primary)] mt-0.5">{shop.phone}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteTarget({ kind: 'shop', id: shop.id, label: shop.name });
+                          setDeleteConfirmText('');
+                        }}
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-300 hover:bg-red-500 hover:text-white transition"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remove Shop
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: STORE REQUESTS */}
+        {tab === 'requests' && (
+          <div className="card-surface p-6">
+            <h2 className="text-base font-bold text-[var(--text)] mb-4">
+              Incoming Shopkeeper Requests ({requests.length})
+            </h2>
+            {loading ? (
+              <p className="py-10 text-center text-sm text-[var(--text-muted)]">Loading...</p>
+            ) : requests.length === 0 ? (
+              <p className="py-10 text-center text-sm text-[var(--text-muted)]">
+                No store requests submitted yet. Requests from <code>/contact-admin</code> appear here automatically.
+              </p>
             ) : (
               <div className="space-y-3">
-                {rows.map((row) => (
-                  <div
-                    key={row.id}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-bold text-sm text-[var(--text)] truncate">
-                        {row.fullName}
+                {requests.map((req) => (
+                  <div key={req.id} className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold text-sm">{req.shop_name}</p>
+                        <span className="badge text-[10px] py-0.5 px-2 uppercase">
+                          {req.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        {req.owner_name} · {req.email} · {req.phone}
                       </p>
-                      <p className="text-xs text-[var(--text-muted)] truncate">{row.email}</p>
-                      {row.shop ? (
-                        <p className="mt-1 text-xs font-medium text-[var(--primary)] truncate">
-                          {row.shop.name} · {row.shop.category} · {row.shop.area}, {row.shop.city}
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-xs text-[var(--text-muted)]">No shop linked</p>
-                      )}
+                      <p className="text-xs text-[var(--primary)]">
+                        {req.category} · {req.area}, {req.city} ({req.pincode})
+                      </p>
+                      {req.notes && <p className="text-xs italic text-[var(--text-muted)]">&ldquo;{req.notes}&rdquo;</p>}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDeleteTarget(row);
-                        setDeleteConfirmText('');
-                      }}
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-300 hover:bg-red-500 hover:text-white transition"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> Remove Account
-                    </button>
+                    {req.status === 'pending' && (
+                      <div className="flex gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setApproveTarget(req);
+                            setApprovePassword('');
+                          }}
+                          className="btn-primary min-h-0 py-2 px-4 text-xs"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve & Create
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRejectTarget(req)}
+                          className="btn-secondary min-h-0 py-2 px-3 text-xs text-red-600 dark:text-red-300"
+                        >
+                          <X className="h-3.5 w-3.5" /> Reject
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </div>
-        </div>
+        )}
       </main>
 
-      {/* Intention Confirmation Modal: CREATE */}
+      {/* Confirm Create Shopkeeper Modal */}
       {confirmCreateOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="card-surface w-full max-w-md p-6 space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <UserPlus className="h-5 w-5 text-[var(--primary)]" />
-                <h3 className="text-base font-bold text-[var(--text)]">
-                  Confirm Account Creation
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setConfirmCreateOpen(false)}
-                className="text-[var(--text-muted)] hover:text-[var(--text)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              Please confirm you intend to create a live shopkeeper account and store with the details below:
-            </p>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs space-y-1">
-              <p><strong>Name:</strong> {form.fullName}</p>
-              <p><strong>Email:</strong> {form.email}</p>
-              <p><strong>Shop:</strong> {form.shopName} ({form.category})</p>
-              <p><strong>Location:</strong> {form.area || form.city}, {form.city}</p>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setConfirmCreateOpen(false)}
-                className="btn-secondary min-h-0 py-2 px-4 text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={creating}
-                onClick={() => void handleConfirmedCreate()}
-                className="btn-primary min-h-0 py-2 px-4 text-xs"
-              >
-                {creating ? 'Creating...' : 'Yes, Create Account'}
-              </button>
-            </div>
+        <Modal onClose={() => setConfirmCreateOpen(false)} title="Confirm Account Creation">
+          <p className="text-xs text-[var(--text-muted)]">Create this live shopkeeper account and linked shop?</p>
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs space-y-1">
+            <p><strong>Name:</strong> {form.fullName}</p>
+            <p><strong>Email:</strong> {form.email}</p>
+            <p><strong>Shop:</strong> {form.shopName} ({form.category})</p>
           </div>
-        </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setConfirmCreateOpen(false)} className="btn-secondary min-h-0 py-2 px-4 text-xs">Cancel</button>
+            <button type="button" disabled={busy} onClick={() => void handleConfirmedCreateShopkeeper()} className="btn-primary min-h-0 py-2 px-4 text-xs">
+              {busy ? 'Creating...' : 'Yes, Create'}
+            </button>
+          </div>
+        </Modal>
       )}
 
-      {/* High-Friction Confirmation Modal: DELETE */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
-          <div className="card-surface w-full max-w-md p-6 space-y-4 border-red-400/60">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-red-600 dark:text-red-400">
-                <AlertTriangle className="h-5 w-5" />
-                <h3 className="text-base font-bold">
-                  Confirm Permanent Removal
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="text-[var(--text-muted)] hover:text-[var(--text)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              This will permanently remove <strong className="text-[var(--text)]">{deleteTarget.fullName}</strong> ({deleteTarget.email}) and their linked shop. This action cannot be undone.
-            </p>
-            <div>
-              <label className="text-xs font-semibold text-[var(--text)]">
-                Type <code className="rounded bg-red-500/15 px-1.5 py-0.5 font-mono text-red-600 dark:text-red-300">DELETE</code> to confirm intention:
-              </label>
-              <input
-                type="text"
-                value={deleteConfirmText}
-                onChange={(e) => setDeleteConfirmText(e.target.value)}
-                placeholder="Type DELETE"
-                className="input-field mt-1.5 font-mono"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="btn-secondary min-h-0 py-2 px-4 text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={deleting || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
-                onClick={() => void handleConfirmedDelete()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {deleting ? 'Removing...' : 'Permanently Remove'}
-              </button>
-            </div>
+      {/* Confirm Add Shop Modal */}
+      {confirmShopCreateOpen && (
+        <Modal onClose={() => setConfirmShopCreateOpen(false)} title="Confirm Add Shop">
+          <p className="text-xs text-[var(--text-muted)]">Add <strong>{shopForm.shopName}</strong> ({shopForm.category}) to live shops?</p>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setConfirmShopCreateOpen(false)} className="btn-secondary min-h-0 py-2 px-4 text-xs">Cancel</button>
+            <button type="button" disabled={busy} onClick={() => void handleConfirmedCreateShop()} className="btn-primary min-h-0 py-2 px-4 text-xs">
+              {busy ? 'Adding...' : 'Yes, Add Shop'}
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
+
+      {/* Confirm Approve Request Modal */}
+      {approveTarget && (
+        <Modal onClose={() => setApproveTarget(null)} title="Approve Store Request">
+          <p className="text-xs text-[var(--text-muted)]">
+            Set an initial password (min 8 chars) to create account for <strong>{approveTarget.email}</strong> and publish <strong>{approveTarget.shop_name}</strong>.
+          </p>
+          <input
+            type="password"
+            minLength={8}
+            value={approvePassword}
+            onChange={(e) => setApprovePassword(e.target.value)}
+            placeholder="Initial password (min 8 chars)"
+            className="input-field"
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setApproveTarget(null)} className="btn-secondary min-h-0 py-2 px-4 text-xs">Cancel</button>
+            <button type="button" disabled={busy || approvePassword.length < 8} onClick={() => void handleApproveRequest()} className="btn-primary min-h-0 py-2 px-4 text-xs">
+              {busy ? 'Approving...' : 'Approve & Create'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Confirm Reject Request Modal */}
+      {rejectTarget && (
+        <Modal onClose={() => setRejectTarget(null)} title="Reject Store Request">
+          <p className="text-xs text-[var(--text-muted)]">
+            Are you sure you want to reject the request from <strong>{rejectTarget.shop_name}</strong>?
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setRejectTarget(null)} className="btn-secondary min-h-0 py-2 px-4 text-xs">Cancel</button>
+            <button type="button" disabled={busy} onClick={() => void handleRejectRequest()} className="inline-flex rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700">
+              {busy ? 'Rejecting...' : 'Yes, Reject'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* High-Friction DELETE Confirmation Modal */}
+      {deleteTarget && (
+        <Modal onClose={() => setDeleteTarget(null)} title="Confirm Permanent Removal" danger>
+          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+            This will permanently delete <strong className="text-[var(--text)]">{deleteTarget.label}</strong>
+            {deleteTarget.kind === 'shopkeeper' ? ` (${deleteTarget.email}) and their linked shop` : ''}. This cannot be undone.
+          </p>
+          <div>
+            <label className="text-xs font-semibold">
+              Type <code className="rounded bg-red-500/15 px-1.5 py-0.5 font-mono text-red-600 dark:text-red-300">DELETE</code> to confirm:
+            </label>
+            <input
+              type="text"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder="Type DELETE"
+              className="input-field mt-1.5 font-mono"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setDeleteTarget(null)} className="btn-secondary min-h-0 py-2 px-4 text-xs">Cancel</button>
+            <button
+              type="button"
+              disabled={busy || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+              onClick={() => void handleConfirmedDelete()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> {busy ? 'Removing...' : 'Permanently Remove'}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function Modal({
+  title,
+  danger = false,
+  onClose,
+  children,
+}: {
+  title: string;
+  danger?: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+      <div className={`card-surface w-full max-w-md p-6 space-y-4 ${danger ? 'border-red-400/60' : ''}`}>
+        <div className="flex items-start justify-between gap-3">
+          <h3 className={`text-base font-bold ${danger ? 'text-red-600 dark:text-red-400' : 'text-[var(--text)]'}`}>
+            {title}
+          </h3>
+          <button type="button" onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text)]">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {children}
+      </div>
     </div>
   );
 }
