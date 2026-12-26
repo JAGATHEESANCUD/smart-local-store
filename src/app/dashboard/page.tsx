@@ -31,6 +31,7 @@ import {
 } from 'recharts';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { useNearSave } from '@/components/providers/NearSaveProvider';
+import { useLanguage } from '@/components/providers/LanguageProvider';
 import { computeShopAnalytics } from '@/lib/analytics';
 import { getDaysUntilExpiry, getExpiryBadgeClasses, getExpiryLabel } from '@/lib/expiry';
 import { AnimatedCounter, PulseExpiryDot } from '@/components/motion/MotionPrimitives';
@@ -38,11 +39,19 @@ import { formatCurrency } from '@/lib/utils';
 
 type RangeKey = 'daily' | 'weekly' | 'monthly';
 
-const TOP_BAR_COLORS = ['#8B5CF6', '#22C55E', '#38BDF8', '#F59E0B', '#EC4899'];
+const TOP_BAR_COLORS = ['#0B3D2E', '#C9A24B', '#2E6B56', '#7A1F3D', '#5F6B65'];
 
 export default function DashboardOverviewPage() {
-  const { products, batches, discounts, reservations, currentShop, expiryThresholds } =
-    useNearSave();
+  const {
+    products,
+    batches,
+    discounts,
+    reservations,
+    billingInvoices,
+    currentShop,
+    expiryThresholds,
+  } = useNearSave();
+  const { lang, t } = useLanguage();
   const [range, setRange] = useState<RangeKey>('daily');
 
   const analytics = useMemo(
@@ -53,9 +62,10 @@ export default function DashboardOverviewPage() {
         batches,
         discounts,
         reservations,
+        billingInvoices,
         freshMinDays: expiryThresholds.freshMinDays,
       }),
-    [currentShop?.id, products, batches, discounts, reservations, expiryThresholds.freshMinDays]
+    [currentShop?.id, products, batches, discounts, reservations, billingInvoices, expiryThresholds.freshMinDays]
   );
 
   const activeSeries =
@@ -68,10 +78,10 @@ export default function DashboardOverviewPage() {
   const hasSalesSeriesData = activeSeries.some((p) => p.sales > 0 || p.orders > 0);
 
   const orderStatusData = [
-    { name: 'முடிந்தது', value: analytics.completedOrders, color: '#22C55E' },
-    { name: 'நிலுவையில்', value: analytics.pendingOrders, color: '#38BDF8' },
-    { name: 'ரத்து', value: analytics.cancelledOrders, color: '#F59E0B' },
-    { name: 'நிராகரிப்பு', value: analytics.returnedOrders, color: '#8B5CF6' },
+    { name: t('முடிந்தது', 'Completed'), value: analytics.completedOrders, color: '#0B3D2E' },
+    { name: t('நிலுவையில்', 'Pending'), value: analytics.pendingOrders, color: '#C9A24B' },
+    { name: t('ரத்து', 'Cancelled'), value: analytics.cancelledOrders, color: '#5F6B65' },
+    { name: t('நிராகரிப்பு', 'Rejected'), value: analytics.returnedOrders, color: '#7A1F3D' },
   ].filter((d) => d.value > 0);
 
   const urgentBatches = useMemo(() => {
@@ -93,116 +103,117 @@ export default function DashboardOverviewPage() {
 
   return (
     <DashboardShell
-      title="பகுப்பாய்வு பலகை"
-      subtitle={`${currentShop?.name || 'கடை'} · நேரடி விற்பனை & இருப்பு விவரங்கள்`}
+      title={t('பகுப்பாய்வு பலகை', 'Analytics Dashboard')}
+      subtitle={`${currentShop?.name || 'Shop'} · ${t('நேரடி விற்பனை & இருப்பு விவரங்கள்', 'Live sales & inventory overview')}`}
       action={
-        <div className="flex gap-2">
-          <Link href="/dashboard/barcode" className="btn-secondary py-2 px-3 text-xs hidden sm:inline-flex">
-            <ScanBarcode className="h-3.5 w-3.5" /> ஸ்கேன்
+        <div className="flex items-center gap-2">
+          <Link
+            href="/dashboard/barcode"
+            className="btn-secondary text-xs hidden sm:inline-flex py-2 px-4 min-h-0"
+          >
+            <ScanBarcode className="h-3.5 w-3.5" /> {t('ஸ்கேன்', 'Scan')}
           </Link>
-          <Link href="/dashboard/add-product" className="btn-primary py-2 px-3 text-xs">
-            <PlusCircle className="h-3.5 w-3.5" /> பொருள் சேர்க்க
+          <Link
+            href="/dashboard/add-product"
+            className="btn-primary text-xs py-2 px-4 min-h-0"
+          >
+            <PlusCircle className="h-3.5 w-3.5" /> {t('பொருள் சேர்க்க', 'Add Product')}
           </Link>
         </div>
       }
     >
-      {/* Glassmorphism Hero Header Strip */}
-      <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-white/10 bg-gradient-to-r from-[#1A1538] via-[#111A2E] to-[#0D2526] p-6 text-white shadow-card mb-6">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-purple-500/25 blur-3xl" />
-        <div className="pointer-events-none absolute right-24 bottom-0 h-32 w-32 rounded-full bg-teal-400/20 blur-2xl" />
+      {/* Emerald Luxe Hero Header Strip */}
+      <div
+        className="relative overflow-hidden rounded-xl border border-[var(--border)] p-5 sm:p-6 mb-6"
+        style={{ backgroundColor: 'var(--header)', color: 'var(--header-text)' }}
+      >
         <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 shadow-glow">
-              <BarChart3 className="h-6 w-6 text-white" />
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--on-accent)' }}
+            >
+              <BarChart3 className="h-6 w-6" />
             </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                Analytics <span className="text-violet-300">Dashboard</span>
+            <div className="min-w-0">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--header-text)] leading-tight">
+                {t('கடை செயல்திறன் சுருக்கம்', 'Store Performance Overview')}
               </h2>
-              <p className="text-xs text-slate-300 mt-0.5">
-                உண்மையான தரவுகளின் அடிப்படையில் உங்கள் கடையின் செயல்திறனைக் கண்காணிக்கவும்
+              <p className="text-xs text-[var(--header-text)]/80 mt-1 leading-relaxed">
+                {t(
+                  'உண்மையான தரவுகளின் அடிப்படையில் உங்கள் கடையின் விற்பனை, இருப்பு மற்றும் காலாவதி நிலை.',
+                  'Track live inventory, held items, billing totals, and expiring batches.'
+                )}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 font-semibold backdrop-blur-md">
-              <AlertTriangle className="h-3.5 w-3.5 text-amber-300" />
-              {analytics.expiringSoonBatches} விரைவில் காலாவதி
+          <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--header-text)]/30 bg-white/10 px-3 py-1.5 font-semibold text-[var(--header-text)]">
+              <AlertTriangle className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+              {analytics.expiringSoonBatches} {t('விரைவில் காலாவதி', 'expiring soon')}
             </span>
           </div>
         </div>
       </div>
 
-      {/* 4 Glowing Glassmorphism KPI Cards (Reference Image Match) */}
+      {/* 4 Clean Emerald Luxe KPI Cards — Zero text overlap */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <GlassKpiCard
-          title="சேர்க்கப்பட்ட பொருட்கள்"
+        <LuxeKpiCard
+          title={t('சேர்க்கப்பட்ட பொருட்கள்', 'Total Products Added')}
           value={analytics.totalProductsAdded}
-          suffix=" அலகுகள்"
+          suffix={t('அலகுகள்', 'units')}
           icon={Box}
-          gradient="from-purple-500/20 via-purple-600/10 to-transparent"
-          border="border-purple-200 dark:border-purple-500/40"
-          iconColor="text-purple-600 dark:text-purple-400"
         />
-        <GlassKpiCard
-          title="விற்கப்பட்ட பொருட்கள்"
+        <LuxeKpiCard
+          title={t('விற்கப்பட்ட பொருட்கள்', 'Total Products Sold')}
           value={analytics.totalProductsSold}
-          suffix=" அலகுகள்"
+          suffix={t('அலகுகள்', 'units')}
           icon={ShoppingCart}
-          gradient="from-emerald-500/20 via-emerald-600/10 to-transparent"
-          border="border-emerald-200 dark:border-emerald-500/40"
-          iconColor="text-emerald-600 dark:text-limeaccent-400"
         />
-        <GlassKpiCard
-          title="கிடைக்கும் இருப்பு"
+        <LuxeKpiCard
+          title={t('கிடைக்கும் இருப்பு', 'Available Stock')}
           value={analytics.availableStock}
-          suffix=" அலகுகள்"
+          suffix={t('அலகுகள்', 'units')}
           icon={Package}
-          gradient="from-amber-500/20 via-amber-600/10 to-transparent"
-          border="border-amber-200 dark:border-amber-500/40"
-          iconColor="text-amber-600 dark:text-amber-400"
         />
-        <GlassKpiCard
-          title="மொத்த விற்பனை வருவாய்"
+        <LuxeKpiCard
+          title={t('மொத்த விற்பனை வருவாய்', 'Total Sales Revenue')}
           value={analytics.totalSalesRevenue}
           prefix="₹"
           icon={IndianRupee}
-          gradient="from-teal-500/20 via-cyan-600/10 to-transparent"
-          border="border-teal-200 dark:border-teal-400/40"
-          iconColor="text-teal-600 dark:text-teal-300"
         />
       </div>
 
-      {/* Main Charts Row: Sales Overview (8 cols) + Order Status Donut (4 cols) */}
+      {/* Main Charts Row */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-8 rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111A2E]/95 p-5 sm:p-6 shadow-soft dark:shadow-none backdrop-blur-xl">
+        <div className="lg:col-span-8 card-surface p-5 sm:p-6 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-            <div className="flex items-center gap-2">
-              <BarChart3 className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-              <div>
-                <h3 className="text-base font-bold text-navy-900 dark:text-white">
-                  விற்பனை கண்ணோட்டம் (Sales Overview)
+            <div className="flex items-center gap-2.5 min-w-0">
+              <BarChart3 className="h-5 w-5 shrink-0 text-[var(--price)]" />
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-[var(--text)] leading-snug">
+                  {t('விற்பனை கண்ணோட்டம்', 'Sales Overview')}
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  உறுதிப்படுத்தப்பட்ட விற்பனை மற்றும் ஆர்டர் எண்ணிக்கை
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {t('உறுதிப்படுத்தப்பட்ட விற்பனை மற்றும் ஆர்டர் எண்ணிக்கை', 'Confirmed sales revenue & order count')}
                 </p>
               </div>
             </div>
-            <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1526] p-1">
+            <div className="inline-flex shrink-0 rounded-full border border-[var(--border)] bg-[var(--bg)] p-1">
               {(
                 [
-                  { key: 'daily', label: 'நாள்' },
-                  { key: 'weekly', label: 'வாரம்' },
-                  { key: 'monthly', label: 'மாதம்' },
+                  { key: 'daily', label: t('நாள்', 'Daily') },
+                  { key: 'weekly', label: t('வாரம்', 'Weekly') },
+                  { key: 'monthly', label: t('மாதம்', 'Monthly') },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.key}
                   onClick={() => setRange(tab.key)}
-                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-all duration-200 ${
                     range === tab.key
-                      ? 'bg-violet-600 text-white shadow-sm'
-                      : 'text-slate-500 dark:text-slate-300 hover:text-navy-900 dark:hover:text-white'
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   {tab.label}
@@ -216,41 +227,41 @@ export default function DashboardOverviewPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={activeSeries}>
                   <defs>
-                    <linearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#8B5CF6" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="#8B5CF6" stopOpacity={0} />
+                    <linearGradient id="luxeSalesGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#0B3D2E" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="#0B3D2E" stopOpacity={0} />
                     </linearGradient>
-                    <linearGradient id="ordersGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#2DD4BF" stopOpacity={0.3} />
-                      <stop offset="100%" stopColor="#2DD4BF" stopOpacity={0} />
+                    <linearGradient id="luxeOrdersGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#C9A24B" stopOpacity={0.32} />
+                      <stop offset="100%" stopColor="#C9A24B" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" strokeOpacity={0.22} />
-                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#94A3B8' }} />
-                  <YAxis domain={[0, 'auto']} tick={{ fontSize: 12, fill: '#94A3B8' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#5F6B65" strokeOpacity={0.22} />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#5F6B65' }} />
+                  <YAxis domain={[0, 'auto']} tick={{ fontSize: 12, fill: '#5F6B65' }} />
                   <Tooltip
                     contentStyle={{
                       borderRadius: 12,
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      background: '#0F172A',
-                      color: '#fff',
+                      border: '1px solid var(--border)',
+                      background: 'var(--surface)',
+                      color: 'var(--text)',
                     }}
                   />
                   <Area
                     type="monotone"
                     dataKey="sales"
-                    name="விற்பனை (₹)"
-                    stroke="#8B5CF6"
-                    strokeWidth={3}
-                    fill="url(#salesGrad)"
+                    name={t('விற்பனை (₹)', 'Sales (₹)')}
+                    stroke="#0B3D2E"
+                    strokeWidth={2.5}
+                    fill="url(#luxeSalesGrad)"
                   />
                   <Area
                     type="monotone"
                     dataKey="orders"
-                    name="ஆர்டர்கள்"
-                    stroke="#2DD4BF"
+                    name={t('ஆர்டர்கள்', 'Orders')}
+                    stroke="#C9A24B"
                     strokeWidth={2.5}
-                    fill="url(#ordersGrad)"
+                    fill="url(#luxeOrdersGrad)"
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -258,18 +269,18 @@ export default function DashboardOverviewPage() {
           ) : (
             <ChartEmptyState
               icon={BarChart3}
-              title="தரவுகள் இன்னும் இல்லை"
-              subtitle="விற்பனை விவரங்கள் கிடைத்ததும் வரைபடம் தோன்றும்"
+              title={t('தரவுகள் இன்னும் இல்லை', 'No sales data yet')}
+              subtitle={t('விற்பனை விவரங்கள் கிடைத்ததும் வரைபடம் தோன்றும்', 'Charts will appear automatically once sales or bills are recorded.')}
             />
           )}
         </div>
 
         {/* Order Status Donut */}
-        <div className="lg:col-span-4 rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111A2E]/95 p-5 sm:p-6 shadow-soft dark:shadow-none backdrop-blur-xl flex flex-col">
+        <div className="lg:col-span-4 card-surface p-5 sm:p-6 flex flex-col min-w-0">
           <div className="flex items-center gap-2 mb-4">
-            <PieChartIcon className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-            <h3 className="text-base font-bold text-navy-900 dark:text-white">
-              ஆர்டர் நிலை (Order Status)
+            <PieChartIcon className="h-5 w-5 shrink-0 text-[var(--price)]" />
+            <h3 className="text-base font-bold text-[var(--text)]">
+              {t('ஆர்டர் நிலை', 'Order Status')}
             </h3>
           </div>
 
@@ -295,16 +306,16 @@ export default function DashboardOverviewPage() {
                     <Tooltip
                       contentStyle={{
                         borderRadius: 12,
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        background: '#0F172A',
-                        color: '#fff',
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
                       }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-xs text-slate-400">மொத்தம்</span>
-                  <span className="text-2xl font-extrabold text-navy-900 dark:text-white font-latin">
+                  <span className="text-xs text-[var(--text-muted)]">{t('மொத்தம்', 'Total')}</span>
+                  <span className="text-2xl font-extrabold text-[var(--price)] font-latin">
                     {analytics.totalOrders}
                   </span>
                 </div>
@@ -312,12 +323,18 @@ export default function DashboardOverviewPage() {
 
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                 {orderStatusData.map((d) => (
-                  <div key={d.name} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-[#0D1526] px-2.5 py-1.5">
-                    <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 truncate">
-                      <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
-                      {d.name}
+                  <div
+                    key={d.name}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-[var(--image-bg)] px-2.5 py-1.5 min-w-0"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-[var(--text)] truncate">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: d.color }}
+                      />
+                      <span className="truncate">{d.name}</span>
                     </span>
-                    <strong className="font-latin text-navy-900 dark:text-white">{d.value}</strong>
+                    <strong className="font-latin text-[var(--text)] shrink-0">{d.value}</strong>
                   </div>
                 ))}
               </div>
@@ -325,22 +342,21 @@ export default function DashboardOverviewPage() {
           ) : (
             <ChartEmptyState
               icon={PieChartIcon}
-              title="ஆர்டர்கள் இன்னும் இல்லை"
-              subtitle="வாடிக்கையாளர் முன்பதிவுகள் வந்ததும் நிலை காட்டப்படும்"
+              title={t('ஆர்டர்கள் இன்னும் இல்லை', 'No holds yet')}
+              subtitle={t('வாடிக்கையாளர் முன்பதிவுகள் வந்ததும் நிலை காட்டப்படும்', 'Status breakdown appears once customers hold items.')}
               compact
             />
           )}
         </div>
       </div>
 
-      {/* Bottom Row: Top Selling Products + Stock by Unit + Grow Your Business */}
+      {/* Bottom Row */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Top Selling Products */}
-        <div className="lg:col-span-5 rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111A2E]/95 p-5 shadow-soft dark:shadow-none">
+        <div className="lg:col-span-5 card-surface p-5 min-w-0">
           <div className="flex items-center gap-2 mb-4">
-            <Trophy className="h-5 w-5 text-amber-500" />
-            <h3 className="text-base font-bold text-navy-900 dark:text-white">
-              அதிகம் விற்ற பொருட்கள்
+            <Trophy className="h-5 w-5 shrink-0 text-[var(--price)]" />
+            <h3 className="text-base font-bold text-[var(--text)]">
+              {t('அதிகம் விற்ற பொருட்கள்', 'Top Selling Products')}
             </h3>
           </div>
           {analytics.topSellingProducts.length > 0 ? (
@@ -349,17 +365,17 @@ export default function DashboardOverviewPage() {
                 const widthPct = Math.max(8, Math.round((item.soldQty / maxTopSold) * 100));
                 return (
                   <div key={item.productId} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-navy-900 dark:text-white truncate pr-2 font-latin">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[var(--text)] truncate font-latin">
                         {item.name}
                       </span>
-                      <span className="shrink-0 font-bold text-slate-600 dark:text-slate-300 font-latin">
+                      <span className="shrink-0 font-bold text-[var(--text-muted)] font-latin">
                         {item.soldQty} {item.unit}
                       </span>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#0D1526]">
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--image-bg)]">
                       <div
-                        className="h-full rounded-full transition-all duration-500"
+                        className="h-full rounded-full transition-all duration-300"
                         style={{
                           width: `${widthPct}%`,
                           backgroundColor: TOP_BAR_COLORS[idx % TOP_BAR_COLORS.length],
@@ -371,20 +387,19 @@ export default function DashboardOverviewPage() {
               })}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-[#0D1526] p-8 text-center">
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                விற்பனை பதிவானதும் சிறந்த பொருட்கள் இங்கே தோன்றும்.
+            <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] p-8 text-center">
+              <p className="text-xs font-medium text-[var(--text-muted)]">
+                {t('விற்பனை பதிவானதும் சிறந்த பொருட்கள் இங்கே தோன்றும்.', 'Top products will appear after your first sale.')}
               </p>
             </div>
           )}
         </div>
 
-        {/* Stock by Unit (Never mixes incompatible units!) */}
-        <div className="lg:col-span-4 rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111A2E]/95 p-5 shadow-soft dark:shadow-none">
+        <div className="lg:col-span-4 card-surface p-5 min-w-0">
           <div className="flex items-center gap-2 mb-4">
-            <Scale className="h-5 w-5 text-amber-500" />
-            <h3 className="text-base font-bold text-navy-900 dark:text-white">
-              அலகு வாரியாக இருப்பு
+            <Scale className="h-5 w-5 shrink-0 text-[var(--price)]" />
+            <h3 className="text-base font-bold text-[var(--text)]">
+              {t('அலகு வாரியாக இருப்பு', 'Stock by Unit')}
             </h3>
           </div>
           {analytics.stockByUnit.length > 0 ? (
@@ -392,126 +407,130 @@ export default function DashboardOverviewPage() {
               {analytics.stockByUnit.map((u) => (
                 <div
                   key={u.unit}
-                  className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0D1526] p-3.5 text-center"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-center min-w-0"
                 >
-                  <p className="text-2xl font-extrabold text-navy-900 dark:text-white font-latin">
+                  <p className="text-xl font-extrabold text-[var(--price)] font-latin truncate">
                     {u.available}{' '}
-                    <span className="text-xs font-semibold text-brand-600 dark:text-limeaccent-400">
+                    <span className="text-xs font-semibold text-[var(--text-muted)]">
                       {u.label}
                     </span>
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-latin">
-                    சேர்த்தது {u.added} · விற்றது {u.sold}
+                  <p className="mt-1 text-[11px] text-[var(--text-muted)] font-latin">
+                    +{u.added} / −{u.sold}
                   </p>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-[#0D1526] p-8 text-center">
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                pcs, kg, g, L, ml, packets வாரியாக இருப்பு இங்கே காட்டப்படும்.
+            <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] p-8 text-center">
+              <p className="text-xs font-medium text-[var(--text-muted)]">
+                {t('pcs, kg, g, L, ml, packets வாரியாக இருப்பு இங்கே காட்டப்படும்.', 'Unit-separated inventory will appear here.')}
               </p>
             </div>
           )}
         </div>
 
-        {/* Grow Your Business CTA */}
-        <div className="lg:col-span-3 relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#4C1D95] via-[#6D28D9] to-[#1E1B4B] p-6 text-white shadow-glow flex flex-col justify-between">
-          <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-limeaccent-400/20 blur-2xl" />
-          <div className="relative">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-md">
-              <TrendingUp className="h-6 w-6 text-limeaccent-300" />
+        <div
+          className="lg:col-span-3 rounded-xl border border-[var(--border)] p-6 flex flex-col justify-between min-w-0"
+          style={{ backgroundColor: 'var(--header)', color: 'var(--header-text)' }}
+        >
+          <div>
+            <div
+              className="flex h-11 w-11 items-center justify-center rounded-xl"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--on-accent)' }}
+            >
+              <TrendingUp className="h-5 w-5" />
             </div>
-            <h3 className="mt-4 text-lg font-extrabold leading-snug">
-              வணிகத்தை வளருங்கள்
+            <h3 className="mt-4 text-lg font-bold leading-snug text-[var(--header-text)]">
+              {t('வணிகத்தை வளருங்கள்', 'Grow Your Store')}
             </h3>
-            <p className="mt-1.5 text-xs text-purple-100/90 leading-relaxed">
-              விரிவான விற்பனை மற்றும் உணவு வீணாதல் தடுப்பு அறிக்கையைப் பாருங்கள்.
+            <p className="mt-1.5 text-xs text-[var(--header-text)]/80 leading-relaxed">
+              {t('விரிவான விற்பனை மற்றும் உணவு வீணாதல் தடுப்பு அறிக்கையைப் பாருங்கள்.', 'View detailed sales and waste prevention analytics.')}
             </p>
           </div>
           <Link
             href="/dashboard/analytics"
-            className="relative mt-5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 border border-white/25 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white hover:text-navy-900"
+            className="mt-5 inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--on-accent)] transition hover:brightness-105"
           >
-            விரிவான அறிக்கை <ArrowRight className="h-3.5 w-3.5" />
+            {t('விரிவான அறிக்கை', 'Full Report')} <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       </div>
 
       {/* Urgent Expiry Attention Table */}
-      <div className="mt-6 card-surface p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-base font-bold text-navy-900 dark:text-white">
-              உடனடி காலாவதி கவனம் தேவை
+      <div className="mt-6 card-surface p-5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-[var(--text)]">
+              {t('உடனடி காலாவதி கவனம் தேவை', 'Items Needing Expiry Attention')}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              தொகுப்புகளைச் சரிபார்த்து நீங்களே தள்ளுபடி விலையை நிர்ணயிக்கவும்
+            <p className="text-xs text-[var(--text-muted)]">
+              {t('தொகுப்புகளைச் சரிபார்த்து நீங்களே தள்ளுபடி விலையை நிர்ணயிக்கவும்', 'Review batches and set discounts manually.')}
             </p>
           </div>
-          <Link href="/dashboard/expiry" className="text-xs font-semibold text-brand-600 dark:text-limeaccent-400 hover:underline">
-            அனைத்தும் →
+          <Link href="/dashboard/expiry" className="text-xs font-semibold text-[var(--price)] hover:underline shrink-0">
+            {t('அனைத்தும் →', 'View all →')}
           </Link>
         </div>
 
         {urgentBatches.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-[#0D1526] p-8 text-center">
-            <p className="text-sm font-bold text-navy-900 dark:text-white">
-              உடனடி கவனம் தேவைப்படும் பொருட்கள் இல்லை
+          <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] p-8 text-center">
+            <p className="text-sm font-bold text-[var(--text)]">
+              {t('உடனடி கவனம் தேவைப்படும் பொருட்கள் இல்லை', 'No urgent expiring batches')}
             </p>
-            <Link href="/dashboard/add-product" className="btn-primary mt-4 py-2 px-4 text-xs">
-              <PlusCircle className="h-3.5 w-3.5" /> புதிய பொருள் சேர்க்க
+            <Link href="/dashboard/add-product" className="btn-primary mt-4 py-2 px-5 text-xs">
+              <PlusCircle className="h-3.5 w-3.5" /> {t('புதிய பொருள் சேர்க்க', 'Add Product')}
             </Link>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-sm min-w-[640px]">
               <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
-                  <th className="py-2.5 pr-4">பொருள்</th>
-                  <th className="py-2.5 pr-4">தொகுப்பு</th>
-                  <th className="py-2.5 pr-4">இருப்பு</th>
-                  <th className="py-2.5 pr-4">விலை</th>
-                  <th className="py-2.5 pr-4">காலாவதி நிலை</th>
-                  <th className="py-2.5 text-right">செயல்</th>
+                <tr className="border-b border-[var(--border)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <th className="py-2.5 pr-4">{t('பொருள்', 'Product')}</th>
+                  <th className="py-2.5 pr-4">{t('தொகுப்பு', 'Batch')}</th>
+                  <th className="py-2.5 pr-4">{t('இருப்பு', 'Stock')}</th>
+                  <th className="py-2.5 pr-4">{t('விலை', 'Price')}</th>
+                  <th className="py-2.5 pr-4">{t('காலாவதி நிலை', 'Expiry')}</th>
+                  <th className="py-2.5 text-right">{t('செயல்', 'Action')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[var(--border)]">
                 {urgentBatches.map(({ batch, product, daysLeft }) => {
                   if (!product) return null;
                   const status = daysLeft < 0 ? 'expired' : daysLeft <= 6 ? 'critical' : 'expiring_soon';
                   const style = getExpiryBadgeClasses(status);
                   return (
-                    <tr key={batch.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                      <td className="py-3 pr-4 font-semibold text-navy-900 dark:text-white font-latin">
+                    <tr key={batch.id} className="hover:bg-[var(--image-bg)]/30 transition">
+                      <td className="py-3 pr-4 font-semibold text-[var(--text)] font-latin">
                         {product.name}
                       </td>
-                      <td className="py-3 pr-4 font-mono text-xs text-slate-500 dark:text-slate-400">
+                      <td className="py-3 pr-4 font-mono text-xs text-[var(--text-muted)]">
                         {batch.batchNumber}
                       </td>
-                      <td className="py-3 pr-4 text-xs text-slate-600 dark:text-slate-300">
-                        {batch.quantity - batch.reservedQuantity} உள்ளது
+                      <td className="py-3 pr-4 text-xs text-[var(--text-muted)] whitespace-nowrap">
+                        {batch.quantity - batch.reservedQuantity} {t('உள்ளது', 'left')}
                       </td>
-                      <td className="py-3 pr-4 font-semibold text-navy-900 dark:text-white font-latin">
+                      <td className="py-3 pr-4 font-semibold text-[var(--price)] font-latin whitespace-nowrap">
                         {formatCurrency(product.originalPrice)}
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="py-3 pr-4 whitespace-nowrap">
                         <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${style.bg} ${style.text} ${style.border}`}>
                           <PulseExpiryDot status={status} />
-                          {getExpiryLabel(daysLeft)}
+                          {getExpiryLabel(daysLeft, lang)}
                         </span>
                       </td>
-                      <td className="py-3 text-right">
+                      <td className="py-3 text-right whitespace-nowrap">
                         {daysLeft < 0 ? (
-                          <span className="text-xs font-medium text-red-600 dark:text-red-400">
-                            பொதுப் பட்டியலிலிருந்து நீக்கப்பட்டது
+                          <span className="text-xs font-semibold text-[var(--offer)]">
+                            {t('பொதுப் பட்டியலிலிருந்து நீக்கப்பட்டது', 'Hidden from buyers')}
                           </span>
                         ) : (
                           <Link
                             href={`/dashboard/discounts?batch=${batch.id}`}
-                            className="rounded-lg bg-brand-50 dark:bg-[#17213B] px-3 py-1.5 text-xs font-semibold text-brand-700 dark:text-limeaccent-300 hover:bg-brand-600 hover:text-white transition"
+                            className="inline-flex rounded-full bg-[var(--primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--on-primary)] hover:brightness-110 transition"
                           >
-                            தள்ளுபடி அமைக்க
+                            {t('தள்ளுபடி அமைக்க', 'Set Discount')}
                           </Link>
                         )}
                       </td>
@@ -527,44 +546,39 @@ export default function DashboardOverviewPage() {
   );
 }
 
-function GlassKpiCard({
+function LuxeKpiCard({
   title,
   value,
   prefix = '',
   suffix = '',
   icon: Icon,
-  gradient,
-  border,
-  iconColor,
 }: {
   title: string;
   value: number;
   prefix?: string;
   suffix?: string;
   icon: React.ElementType;
-  gradient: string;
-  border: string;
-  iconColor: string;
 }) {
   return (
-    <div
-      className={`relative overflow-hidden rounded-3xl border ${border} bg-white dark:bg-[#111A2E]/95 p-5 shadow-soft dark:shadow-none backdrop-blur-xl`}
-    >
-      <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${gradient}`} />
-      <div className="relative flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">{title}</p>
-          <p className="mt-2 text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white font-latin">
-            <AnimatedCounter value={value} prefix={prefix} />
+    <div className="card-interactive p-5 min-w-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-[var(--text-muted)] leading-snug break-words">
+            {title}
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-latin tabular-nums">
+            <span className="text-2xl sm:text-3xl font-extrabold text-[var(--price)] leading-none">
+              <AnimatedCounter value={value} prefix={prefix} />
+            </span>
             {suffix && (
-              <span className="ml-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
                 {suffix}
               </span>
             )}
-          </p>
+          </div>
         </div>
-        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/80 dark:bg-[#0D1526]/80 border border-slate-200/70 dark:border-white/10 ${iconColor}`}>
-          <Icon className="h-5 w-5" />
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--image-bg)] text-[var(--price)]">
+          <Icon className="h-5 w-5" strokeWidth={1.75} />
         </div>
       </div>
     </div>
@@ -586,13 +600,13 @@ function ChartEmptyState({
     <div
       className={`${
         compact ? 'h-48' : 'h-64'
-      } w-full rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-[#0D1526] flex flex-col items-center justify-center text-center px-6`}
+      } w-full rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] flex flex-col items-center justify-center text-center px-6`}
     >
-      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white dark:bg-[#17213B] border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-300">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--image-bg)] text-[var(--price)]">
         <Icon className="h-5 w-5" />
       </div>
-      <p className="mt-3 text-sm font-bold text-navy-900 dark:text-white">{title}</p>
-      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-xs">{subtitle}</p>
+      <p className="mt-3 text-sm font-bold text-[var(--text)]">{title}</p>
+      <p className="mt-1 text-xs text-[var(--text-muted)] max-w-xs">{subtitle}</p>
     </div>
   );
 }

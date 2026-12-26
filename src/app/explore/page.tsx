@@ -7,12 +7,14 @@ import { CustomerHeader } from '@/components/layout/CustomerHeader';
 import { CustomerFooter } from '@/components/layout/CustomerFooter';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { useNearSave } from '@/components/providers/NearSaveProvider';
+import { useLanguage } from '@/components/providers/LanguageProvider';
 import { CATEGORIES } from '@/lib/utils';
 import { tCategory } from '@/lib/i18n/ta';
 
 function ExploreContent() {
   const searchParams = useSearchParams();
   const { publicListings, location } = useNearSave();
+  const { lang, t } = useLanguage();
 
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [category, setCategory] = useState(searchParams.get('category') || '');
@@ -71,19 +73,22 @@ function ExploreContent() {
   };
 
   return (
-    <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white">
-            பொருட்களைப் பார்க்க
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111827] dark:text-white">
+            {t('பொருட்களைப் பார்க்க', 'Explore Products')}
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {location.label} அருகே கிடைக்கும் {filtered.length} காலாவதியாகாத பொருட்கள்
+          <p className="mt-1 text-sm text-stone-500 dark:text-slate-400">
+            {t(
+              `${location.label} அருகே கிடைக்கும் ${filtered.length} காலாவதியாகாத பொருட்கள்`,
+              `Showing ${filtered.length} available, non-expired items near ${location.label}`
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <label htmlFor="sort-select" className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            வரிசைப்படுத்து:
+          <label htmlFor="sort-select" className="text-xs font-medium text-stone-500 dark:text-slate-400">
+            {t('வரிசைப்படுத்து:', 'Sort by:')}
           </label>
           <select
             id="sort-select"
@@ -91,70 +96,70 @@ function ExploreContent() {
             onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
             className="input-field py-2 w-auto text-xs font-semibold"
           >
-            <option value="distance">அருகிலுள்ளவை முதலில்</option>
-            <option value="discount">அதிக தள்ளுபடி</option>
-            <option value="price">குறைந்த விலை</option>
-            <option value="expiry">விரைவில் காலாவதியாகும்</option>
+            <option value="distance">{t('அருகிலுள்ளவை முதலில்', 'Nearest first')}</option>
+            <option value="discount">{t('அதிக தள்ளுபடி', 'Highest discount')}</option>
+            <option value="price">{t('குறைந்த விலை', 'Lowest price')}</option>
+            <option value="expiry">{t('விரைவில் காலாவதியாகும்', 'Expiring soonest')}</option>
           </select>
         </div>
       </div>
 
-      <div className="mt-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-4 shadow-soft dark:shadow-none">
+      <div className="mt-6 card-surface p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
           <div className="relative md:col-span-4">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="பொருள், பிராண்ட் அல்லது கடையைத் தேடுக..."
-              className="input-field pl-9"
+              placeholder={t('பொருள், பிராண்ட் அல்லது கடையைத் தேடுக...', 'Search product, brand, or shop...')}
+              className="input-field pl-10"
             />
           </div>
           <div className="md:col-span-2">
             <select value={category} onChange={(e) => setCategory(e.target.value)} className="input-field text-xs">
-              <option value="">அனைத்து வகைகள்</option>
+              <option value="">{t('அனைத்து வகைகள்', 'All Categories')}</option>
               {CATEGORIES.map((c) => (
-                <option key={c} value={c}>{tCategory(c)}</option>
+                <option key={c} value={c}>{tCategory(c, lang)}</option>
               ))}
             </select>
           </div>
           <div className="md:col-span-2">
             <select value={maxDistance} onChange={(e) => setMaxDistance(Number(e.target.value))} className="input-field text-xs">
-              <option value={1}>1 KM உள்ளே</option>
-              <option value={3}>3 KM உள்ளே</option>
-              <option value={5}>5 KM உள்ளே</option>
-              <option value={10}>10 KM உள்ளே</option>
-              <option value={50}>எந்த தூரமும்</option>
+              <option value={1}>{t('1 KM உள்ளே', 'Within 1 km')}</option>
+              <option value={3}>{t('3 KM உள்ளே', 'Within 3 km')}</option>
+              <option value={5}>{t('5 KM உள்ளே', 'Within 5 km')}</option>
+              <option value={10}>{t('10 KM உள்ளே', 'Within 10 km')}</option>
+              <option value={50}>{t('எந்த தூரமும்', 'Any distance')}</option>
             </select>
           </div>
           <div className="md:col-span-2">
             <select value={minDiscount} onChange={(e) => setMinDiscount(Number(e.target.value))} className="input-field text-xs">
-              <option value={0}>எந்தத் தள்ளுபடியும்</option>
-              <option value={20}>20%+ தள்ளுபடி</option>
-              <option value={30}>30%+ தள்ளுபடி</option>
-              <option value={40}>40%+ தள்ளுபடி</option>
-              <option value={50}>50%+ தள்ளுபடி</option>
+              <option value={0}>{t('எந்தத் தள்ளுபடியும்', 'Any discount')}</option>
+              <option value={20}>20%+ {t('தள்ளுபடி', 'off')}</option>
+              <option value={30}>30%+ {t('தள்ளுபடி', 'off')}</option>
+              <option value={40}>40%+ {t('தள்ளுபடி', 'off')}</option>
+              <option value={50}>50%+ {t('தள்ளுபடி', 'off')}</option>
             </select>
           </div>
           <div className="md:col-span-2">
             <select value={expiryFilter} onChange={(e) => setExpiryFilter(e.target.value)} className="input-field text-xs">
-              <option value="">அனைத்து நிலைகள்</option>
-              <option value="critical">மிக அவசரம் (1–6 நாட்கள்)</option>
-              <option value="expiring_soon">விரைவில் காலாவதி (≤15)</option>
-              <option value="fresh">புதியது (&gt;15 நாட்கள்)</option>
+              <option value="">{t('அனைத்து நிலைகள்', 'All expiry')}</option>
+              <option value="critical">{t('மிக அவசரம் (1–6 நா.)', 'Critical (1–6d)')}</option>
+              <option value="expiring_soon">{t('விரைவில் காலாவதி (≤15)', 'Expiring soon (≤15d)')}</option>
+              <option value="fresh">{t('புதியது (>15 நா.)', 'Fresh (>15d)')}</option>
             </select>
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 dark:border-slate-800 pt-3">
-          <div className="flex flex-wrap items-center gap-5 text-xs text-slate-600 dark:text-slate-300">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-navy-800 dark:text-white">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-brand-600 dark:text-limeaccent-400" />
-              வடிகட்டிகள்
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-4 border-t border-black/[0.06] dark:border-white/[0.07] pt-3">
+          <div className="flex flex-wrap items-center gap-5 text-xs text-stone-600 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#111827] dark:text-white">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              {t('வடிகட்டிகள்', 'Refinements')}
             </span>
             <label className="flex items-center gap-2">
-              அதிகபட்ச விலை: <strong className="text-navy-900 dark:text-white font-latin">₹{maxPrice}</strong>
+              {t('அதிகபட்ச விலை:', 'Max price:')} <strong className="font-latin">₹{maxPrice}</strong>
               <input
                 type="range"
                 min={50}
@@ -162,17 +167,17 @@ function ExploreContent() {
                 step={25}
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(Number(e.target.value))}
-                className="accent-brand-600"
+                className="accent-emerald-600"
               />
             </label>
             <label className="flex items-center gap-2">
-              குறைந்தபட்ச மதிப்பீடு:
+              {t('குறைந்தபட்ச மதிப்பீடு:', 'Min rating:')}
               <select
                 value={minRating}
                 onChange={(e) => setMinRating(Number(e.target.value))}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1526] px-2 py-1 text-xs font-semibold text-navy-800 dark:text-slate-100"
+                className="rounded-lg border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#0D131C] px-2 py-1 text-xs font-semibold"
               >
-                <option value={0}>எல்லாம்</option>
+                <option value={0}>{t('எல்லாம்', 'Any')}</option>
                 <option value={4}>4.0+ ★</option>
                 <option value={4.5}>4.5+ ★</option>
                 <option value={4.7}>4.7+ ★</option>
@@ -181,9 +186,9 @@ function ExploreContent() {
           </div>
           <button
             onClick={resetFilters}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-600 dark:hover:text-limeaccent-400 transition"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-emerald-700 dark:hover:text-emerald-400 transition"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> வடிகட்டிகளை மீட்டமை
+            <RotateCcw className="h-3.5 w-3.5" /> {t('வடிகட்டிகளை மீட்டமை', 'Reset filters')}
           </button>
         </div>
       </div>
@@ -195,16 +200,16 @@ function ExploreContent() {
           ))}
         </div>
       ) : (
-        <div className="mt-12 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-12 text-center">
-          <PackageOpen className="mx-auto h-10 w-10 text-slate-400" />
-          <h3 className="mt-3 text-base font-bold text-navy-900 dark:text-white">
-            பொருத்தமான பொருட்கள் எதுவும் கிடைக்கவில்லை
+        <div className="mt-12 rounded-3xl border border-dashed border-stone-300 dark:border-slate-700 bg-white dark:bg-[#121821] p-12 text-center">
+          <PackageOpen className="mx-auto h-10 w-10 text-stone-400" />
+          <h3 className="mt-3 text-base font-bold text-[#111827] dark:text-white">
+            {t('பொருத்தமான பொருட்கள் எதுவும் கிடைக்கவில்லை', 'No matching products found')}
           </h3>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            தூர அளவை அதிகரிக்கவும் அல்லது வடிகட்டிகளை மீட்டமைத்து மீண்டும் முயற்சிக்கவும்.
+          <p className="mt-1 text-sm text-stone-500 dark:text-slate-400">
+            {t('தூர அளவை அதிகரிக்கவும் அல்லது வடிகட்டிகளை மீட்டமைக்கவும்.', 'Try widening your distance radius or resetting filters.')}
           </p>
           <button onClick={resetFilters} className="btn-primary mt-5">
-            அனைத்து வடிகட்டிகளையும் மீட்டமை
+            {t('அனைத்து வடிகட்டிகளையும் மீட்டமை', 'Reset All Filters')}
           </button>
         </div>
       )}
@@ -216,7 +221,7 @@ export default function ExplorePage() {
   return (
     <div className="min-h-screen flex flex-col">
       <CustomerHeader />
-      <Suspense fallback={<div className="p-12 text-center text-sm text-slate-500">சலுகைகள் ஏற்றப்படுகின்றன...</div>}>
+      <Suspense fallback={<div className="p-12 text-center text-sm text-stone-500">Loading...</div>}>
         <ExploreContent />
       </Suspense>
       <CustomerFooter />

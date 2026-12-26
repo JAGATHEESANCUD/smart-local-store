@@ -40,6 +40,7 @@ import {
   StaggerItem,
 } from '@/components/motion/MotionPrimitives';
 import { LocationModal } from '@/components/ui/LocationModal';
+import { HeroShowcaseCarousel } from '@/components/ui/HeroShowcaseCarousel';
 
 const CATEGORY_META: Record<string, { icon: React.ElementType; color: string }> = {
   'Dairy & Eggs': { icon: Milk, color: 'bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-300 border-sky-200/70 dark:border-sky-800' },
@@ -136,20 +137,18 @@ export default function HomePage() {
       <CustomerHeader />
 
       <main className="flex-1">
-        {/* HERO SECTION — Editorial Luxury Split */}
-        <section className="relative overflow-hidden bg-[#FAFAF8] dark:bg-[#0B0F14] border-b border-black/[0.06] dark:border-white/[0.07]">
-          <div className="pointer-events-none absolute -top-32 right-0 h-96 w-96 rounded-full bg-emerald-500/[0.07] dark:bg-emerald-400/[0.07] blur-3xl" />
-
-          <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+        {/* HERO SECTION — Oceanic Teal / Midnight Slate */}
+        <section className="relative overflow-hidden bg-[var(--bg)] border-b border-[var(--border)]">
+          <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-18 lg:px-8">
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
               <div className="lg:col-span-7">
                 <motion.div
                   initial={{ opacity: 1, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
-                  className="inline-flex items-center gap-2 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#121821] px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.04em] text-emerald-800 dark:text-emerald-300 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                  className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.04em] text-[var(--primary)] shadow-sm"
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--primary)]" />
                   <span>
                     {t(
                       `${location.area} பகுதிக்கான நேரடிச் சலுகைகள்`,
@@ -162,10 +161,10 @@ export default function HomePage() {
                   initial={{ opacity: 1, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1] }}
-                  className="mt-6 text-4xl font-extrabold tracking-[-0.035em] text-[#111827] dark:text-white sm:text-5xl lg:text-[3.5rem] leading-[1.12]"
+                  className="mt-5 text-4xl font-extrabold tracking-[-0.03em] text-[var(--text)] sm:text-5xl lg:text-[3.25rem] leading-[1.12]"
                 >
                   {t('அருகிலுள்ள கடைகளில் ', 'Fresh local deals, ')}
-                  <span className="text-emerald-700 dark:text-emerald-400">
+                  <span className="text-[var(--primary)]">
                     {t('சிறந்த சலுகைகளைக்', 'before they expire')}
                   </span>{' '}
                   {t('கண்டறியுங்கள்.', '')}
@@ -175,7 +174,7 @@ export default function HomePage() {
                   initial={{ opacity: 1, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45 }}
-                  className="mt-5 max-w-[54ch] text-base sm:text-[17px] text-stone-600 dark:text-slate-300 leading-relaxed"
+                  className="mt-4 max-w-[54ch] text-base sm:text-[17px] text-[var(--text-muted)] leading-relaxed"
                 >
                   {t(
                     'பணத்தைச் சேமியுங்கள். பொருட்கள் வீணாவதைத் தடுக்க உதவுங்கள். ஆன்லைன் கட்டணம் தேவையில்லை — முன்பதிவு செய்து நேரடியாகக் கடையில் பெற்றுக்கொள்ளலாம்.',
@@ -268,25 +267,9 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right visual: Double-Bezel Framed Photography */}
-              <div className="lg:col-span-5 relative hidden lg:block">
-                <div className="bezel-shell">
-                  <div className="relative overflow-hidden rounded-[calc(2rem-0.375rem)] bg-stone-200 dark:bg-slate-800">
-                    <img
-                      src="https://images.unsplash.com/photo-1542838132-92c53300491e?w=900&auto=format&fit=crop&q=80"
-                      alt="உள்ளூர் கடை பொருட்கள்"
-                      className="h-[420px] w-full object-cover"
-                    />
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-6 text-white">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-300">
-                        {t('நேரடிச் சேமிப்பு', 'Save More. Waste Less.')}
-                      </p>
-                      <p className="mt-1 text-lg font-bold leading-snug">
-                        {t('இன்று கடைகளில் புதிய தள்ளுபடிகள் தயாராக உள்ளன.', 'Fresh markdowns waiting at stores around you.')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+              {/* Right visual: Auto-Rotating Group Products Carousel */}
+              <div className="lg:col-span-5 relative">
+                <HeroShowcaseCarousel />
               </div>
             </div>
           </div>
@@ -456,34 +439,40 @@ export default function HomePage() {
         {/* SHOPKEEPER CTA BANNER */}
         <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
           <Reveal>
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-900 via-brand-900 to-navy-900 dark:from-[#121A34] dark:via-[#2A1758] dark:to-[#0F1F26] p-8 sm:p-12 text-white shadow-card border border-white/10">
-              <div className="pointer-events-none absolute right-0 top-0 h-64 w-64 rounded-full bg-brand-500/25 blur-3xl" />
+            <div className="relative overflow-hidden rounded-[2rem] bg-[#111827] dark:bg-[#121821] p-8 sm:p-12 text-white border border-white/10">
+              <div className="pointer-events-none absolute right-0 top-0 h-64 w-64 rounded-full bg-emerald-500/20 blur-3xl" />
               <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                 <div className="max-w-xl">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-limeaccent-300">
-                    <Store className="h-3.5 w-3.5" /> உள்ளூர் கடைக்காரர்களுக்கு
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                    <Store className="h-3.5 w-3.5" />
+                    {t('உள்ளூர் கடைக்காரர்களுக்கு', 'For local shopkeepers')}
                   </span>
                   <h2 className="mt-3 text-2xl font-extrabold sm:text-3xl leading-snug">
-                    காலாவதி நெருங்கும் பொருட்களை நேரடி வாடிக்கையாளர்களிடம் எளிதாக விற்கலாம்.
+                    {t(
+                      'காலாவதி நெருங்கும் பொருட்களை நேரடி வாடிக்கையாளர்களிடம் எளிதாக விற்கலாம்.',
+                      'Turn near-expiry stock into loyal walk-in customers.'
+                    )}
                   </h2>
                   <p className="mt-2.5 text-sm text-slate-300 leading-relaxed">
-                    பார்கோடு ஸ்கேன் செய்யுங்கள், காலாவதி தேதியைக் கண்காணியுங்கள், நீங்களே
-                    தள்ளுபடி விலையை நிர்ணயித்து அருகிலுள்ள வாடிக்கையாளர்களுக்குத் தகவல் அனுப்புங்கள்.
+                    {t(
+                      'பார்கோடு ஸ்கேன் செய்யுங்கள், காலாவதி தேதியைக் கண்காணியுங்கள், நீங்களே தள்ளுபடி விலையை நிர்ணயித்து அருகிலுள்ள வாடிக்கையாளர்களுக்குத் தகவல் அனுப்புங்கள்.',
+                      'Scan barcodes, track batch expiry dates, manually control discounts, and notify nearby opted-in shoppers.'
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3 shrink-0">
                   <Link
                     href="/contact-admin"
-                    className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-navy-900 transition hover:bg-limeaccent-300"
+                    className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#111827] transition hover:bg-emerald-300"
                   >
-                    நிர்வாகியைத் தொடர்பு கொள்க
+                    {t('எங்களைத் தொடர்பு கொள்க', 'Contact Us')}
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <Link
                     href="/shopkeeper/login"
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
+                    className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
                   >
-                    கடைக்காரர் உள்நுழைவு
+                    {t('கடைக்காரர் உள்நுழைவு', 'Shopkeeper Login')}
                   </Link>
                 </div>
               </div>

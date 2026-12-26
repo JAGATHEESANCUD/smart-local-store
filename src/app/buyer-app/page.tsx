@@ -43,7 +43,8 @@ export default function BuyerAppPage() {
     location,
     currentUser,
     isLiveSupabase,
-    loginCustomer,
+    signInWithCredentials,
+    signUpCustomer,
     logout,
     createReservation,
   } = useNearSave();
@@ -62,6 +63,8 @@ export default function BuyerAppPage() {
   const [acctName, setAcctName] = useState('');
   const [acctEmail, setAcctEmail] = useState('');
   const [acctPassword, setAcctPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -118,13 +121,19 @@ export default function BuyerAppPage() {
     }
   };
 
-  const handleAuthSubmit = (e: React.FormEvent) => {
+  const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const displayName =
+    setAuthError('');
+    setAuthBusy(true);
+    const res =
       authMode === 'signup'
-        ? acctName.trim() || 'Buyer'
-        : acctEmail.split('@')[0] || 'Buyer';
-    loginCustomer(displayName, acctEmail.trim());
+        ? await signUpCustomer(acctName.trim(), acctEmail.trim(), acctPassword)
+        : await signInWithCredentials(acctEmail.trim(), acctPassword);
+    setAuthBusy(false);
+    if (!res.ok) {
+      setAuthError(res.message);
+      return;
+    }
     setAcctName('');
     setAcctEmail('');
     setAcctPassword('');
@@ -214,10 +223,17 @@ export default function BuyerAppPage() {
               placeholder={t('கடவுச்சொல் (குறைந்தது 6)', 'Password (min 6 chars)')}
               className="input-field min-h-[44px]"
             />
-            <button type="submit" className="btn-primary w-full">
-              {authMode === 'login'
-                ? t('உள்நுழைக', 'Login')
-                : t('புதிய கணக்கை உருவாக்கு', 'Create Account')}
+            {authError && (
+              <p className="rounded-xl bg-red-50 dark:bg-[#2E1418] border border-red-200 dark:border-red-500/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                {authError}
+              </p>
+            )}
+            <button type="submit" disabled={authBusy} className="btn-primary w-full">
+              {authBusy
+                ? t('சரிபார்க்கிறது...', 'Verifying...')
+                : authMode === 'login'
+                  ? t('உள்நுழைக', 'Login')
+                  : t('புதிய கணக்கை உருவாக்கு', 'Create Account')}
             </button>
           </form>
 

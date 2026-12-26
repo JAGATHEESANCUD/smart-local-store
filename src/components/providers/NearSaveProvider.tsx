@@ -34,6 +34,7 @@ import {
   getExpiryStatusWithThresholds,
 } from '@/lib/expiry';
 import { DEFAULT_LOCATION, haversineDistanceKm } from '@/lib/geo';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 interface ToastMessage {
   id: string;
@@ -75,8 +76,17 @@ interface NearSaveContextValue {
   // Auth & Shopkeeper
   currentUser: UserProfile | null;
   currentShop: Shop | null;
-  loginDemoShopkeeper: (email: string) => void;
-  loginAdmin: (email: string) => void;
+  signInWithCredentials: (
+    email: string,
+    password: string,
+    expectedRole?: 'customer' | 'shopkeeper'
+  ) => Promise<{ ok: boolean; message: string }>;
+  signUpCustomer: (
+    fullName: string,
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; message: string }>;
+  sendPasswordReset: (email: string) => Promise<{ ok: boolean; message: string }>;
   submitStoreRequest: (data: Omit<StoreRequest, 'id' | 'status' | 'createdAt'>) => StoreRequest;
   approveStoreRequest: (requestId: string) => void;
   rejectStoreRequest: (requestId: string) => void;
@@ -109,8 +119,7 @@ interface NearSaveContextValue {
     latitude: number;
     longitude: number;
   }) => { ok: boolean; message: string };
-  loginCustomer: (name: string, email: string) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   // Location
   location: LocationState;
   setLocation: (loc: LocationState) => void;
@@ -235,7 +244,7 @@ export function NearSaveProvider({
         if (parsed.billingInvoices) setBillingInvoices(parsed.billingInvoices);
         if (parsed.storeRequests) setStoreRequests(parsed.storeRequests);
         if (parsed.shopkeeperAccounts?.length) setShopkeeperAccounts(parsed.shopkeeperAccounts);
-        if (parsed.currentUser) setCurrentUser(parsed.currentUser);
+        // Never restore unverified currentUser roles from localStorage (prevents forgery).
         if (parsed.location) setLocationState(parsed.location);
         if (parsed.expiryThresholds) setExpiryThresholds(parsed.expiryThresholds);
         if (parsed.customerPreferences) setCustomerPreferences(parsed.customerPreferences);
@@ -263,7 +272,6 @@ export function NearSaveProvider({
           billingInvoices,
           storeRequests,
           shopkeeperAccounts,
-          currentUser,
           location,
           expiryThresholds,
           customerPreferences,
@@ -283,7 +291,6 @@ export function NearSaveProvider({
     billingInvoices,
     storeRequests,
     shopkeeperAccounts,
-    currentUser,
     location,
     expiryThresholds,
     customerPreferences,
@@ -462,59 +469,173 @@ export function NearSaveProvider({
     });
   }, [pushToast]);
 
-  const loginDemoShopkeeper = useCallback(
-    (email: string) => {
-      const normalized = (email || '').trim().toLowerCase();
-      const matched = shopkeeperAccounts.find(
-        (acc) => acc.email.toLowerCase() === normalized && acc.isActive
-      );
-      if (matched) {
-        const shop = shops.find((s) => s.id === matched.shopId);
-        setCurrentUser({
-          id: matched.id,
-          email: matched.email,
-          fullName: matched.fullName,
-          phone: matched.phone,
-          role: 'shopkeeper',
-          shopId: matched.shopId,
-          createdAt: matched.createdAt,
-        });
-        pushToast(
-          `வரவேற்கிறோம், ${matched.fullName}!`,
-          `${shop?.name || 'உங்கள் கடை'} கட்டுப்பாட்டுப் பலகை திறக்கப்பட்டது.`
-        );
-        return;
+  // Sync verified session from Supabase Auth (never trusts localStorage for roles)
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const mapSupabaseUser = async (user: { id: string; email?: string; user_metadata?: Record<string, unknown>; created_at?: string }) => {
+      const { data: profile } = await supabase
+        .from('users')
+        .select('full_name, phone, role')
+        .eq('id', user.id)
+        .maybeSingle();
+      const { data: shop } = await supabase
+        .from('shops')
+        .select('id')
+        .eq('owner_id', user.id)
+        .maybeSingle();
+      const role = (profile?.role || (user.user_metadata?.role as string) || 'customer') as UserProfile['role'];
+      setCurrentUser({
+        id: user.id,
+        email: user.email || '',
+        fullName: (profile?.full_name as string) || (user.user_metadata?.full_name as string) || user.email?.split('@')[0] || 'User',
+        phone: (profile?.phone as string) || undefined,
+        role,
+        shopId: shop?.id || undefined,
+        createdAt: user.created_at || new Date().toISOString(),
+      });
+    };
+
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        void mapSupabaseUser(data.user);
+      } else {
+        setCurrentUser(null);
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        void mapSupabaseUser(session.user);
+      } else {
+        setCurrentUser(null);
+      }
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  const signInWithCredentials = useCallback(
+    async (
+      email: string,
+      password: string,
+      expectedRole?: 'customer' | 'shopkeeper'
+    ): Promise<{ ok: boolean; message: string }> => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !password || password.length < 6) {
+        return { ok: false, message: 'Enter a valid email and password (min 6 characters).' };
       }
 
-      // Default demo shopkeeper account
-      const user: UserProfile = {
-        id: 'demo-shopkeeper-1',
-        email: email || 'owner@freshmart.local',
-        fullName: 'Ramesh Iyer',
-        phone: '+91 98401 23456',
-        role: 'shopkeeper',
-        shopId: 'shop-freshmart',
-        createdAt: new Date().toISOString(),
-      };
-      setCurrentUser(user);
-      pushToast('வரவேற்கிறோம், Ramesh Iyer!', 'FreshMart Neighbourhood பலகை திறக்கப்பட்டது.');
-    },
-    [shopkeeperAccounts, shops, pushToast]
-  );
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        return {
+          ok: false,
+          message:
+            'Authentication service is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local.',
+        };
+      }
 
-  const loginAdmin = useCallback(
-    (email: string) => {
-      setCurrentUser({
-        id: 'admin-1',
-        email: email.trim() || 'admin@nearsave.local',
-        fullName: 'NearSave நிர்வாகி',
-        role: 'admin',
-        createdAt: new Date().toISOString(),
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
       });
-      pushToast('நிர்வாகி உள்நுழைவு வெற்றி', 'கடை மற்றும் கடைக்காரர் மேலாண்மை திறக்கப்பட்டது.');
+
+      if (error || !data.user) {
+        return { ok: false, message: error?.message || 'Invalid email or password.' };
+      }
+
+      const { data: profile } = await supabase
+        .from('users')
+        .select('full_name, phone, role')
+        .eq('id', data.user.id)
+        .maybeSingle();
+
+      const actualRole = (profile?.role ||
+        (data.user.user_metadata?.role as string) ||
+        'customer') as UserProfile['role'];
+
+      if (expectedRole && actualRole !== expectedRole) {
+        await supabase.auth.signOut();
+        return {
+          ok: false,
+          message: `This account does not have ${expectedRole} access.`,
+        };
+      }
+
+      const { data: shop } = await supabase
+        .from('shops')
+        .select('id')
+        .eq('owner_id', data.user.id)
+        .maybeSingle();
+
+      setCurrentUser({
+        id: data.user.id,
+        email: data.user.email || cleanEmail,
+        fullName:
+          (profile?.full_name as string) ||
+          (data.user.user_metadata?.full_name as string) ||
+          cleanEmail.split('@')[0],
+        phone: (profile?.phone as string) || undefined,
+        role: actualRole,
+        shopId: shop?.id || undefined,
+        createdAt: data.user.created_at,
+      });
+
+      pushToast('Signed in', `Welcome back, ${cleanEmail}`);
+      return { ok: true, message: 'Signed in successfully.' };
     },
     [pushToast]
   );
+
+  const signUpCustomer = useCallback(
+    async (
+      fullName: string,
+      email: string,
+      password: string
+    ): Promise<{ ok: boolean; message: string }> => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!fullName.trim() || !cleanEmail || password.length < 8) {
+        return { ok: false, message: 'Full name, valid email, and password (min 8 chars) are required.' };
+      }
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        return {
+          ok: false,
+          message:
+            'Authentication service is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local.',
+        };
+      }
+      const { error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          data: { full_name: fullName.trim(), role: 'customer' },
+        },
+      });
+      if (error) {
+        return { ok: false, message: error.message };
+      }
+      pushToast('Account created', 'Check your email to verify your account before signing in.');
+      return { ok: true, message: 'Account created. Please check your email to verify.' };
+    },
+    [pushToast]
+  );
+
+  const sendPasswordReset = useCallback(async (email: string): Promise<{ ok: boolean; message: string }> => {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        message: 'Supabase Auth is not configured. Add keys to .env.local first.',
+      };
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+    if (error) return { ok: false, message: error.message };
+    return { ok: true, message: 'Password reset link sent to your email.' };
+  }, []);
 
   const submitStoreRequest = useCallback(
     (data: Omit<StoreRequest, 'id' | 'status' | 'createdAt'>): StoreRequest => {
@@ -699,22 +820,11 @@ export function NearSaveProvider({
     [pushToast]
   );
 
-  const loginCustomer = useCallback(
-    (name: string, email: string) => {
-      const user: UserProfile = {
-        id: `cust-${Date.now()}`,
-        email,
-        fullName: name,
-        role: 'customer',
-        createdAt: new Date().toISOString(),
-      };
-      setCurrentUser(user);
-      pushToast(`Welcome, ${name}!`, 'Your preferences and alerts are now active.');
-    },
-    [pushToast]
-  );
-
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
     setCurrentUser(null);
     pushToast('Signed out', 'You are back in guest customer explore mode.', 'info');
   }, [pushToast]);
@@ -1227,15 +1337,15 @@ export function NearSaveProvider({
         billingInvoices,
         currentUser,
         currentShop,
-        loginDemoShopkeeper,
-        loginAdmin,
+        signInWithCredentials,
+        signUpCustomer,
+        sendPasswordReset,
         submitStoreRequest,
         approveStoreRequest,
         rejectStoreRequest,
         adminCreateStoreAndShopkeeper,
         toggleShopApproval,
         registerShopkeeper,
-        loginCustomer,
         logout,
         location,
         setLocation,

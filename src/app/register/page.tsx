@@ -5,14 +5,19 @@ import { useRouter } from 'next/navigation';
 import { Bell, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { CustomerHeader } from '@/components/layout/CustomerHeader';
 import { useNearSave } from '@/components/providers/NearSaveProvider';
+import { useLanguage } from '@/components/providers/LanguageProvider';
 import { CATEGORIES } from '@/lib/utils';
 import { tCategory } from '@/lib/i18n/ta';
 
 export default function CustomerRegisterPage() {
   const router = useRouter();
-  const { customerPreferences, updateCustomerPreferences, loginCustomer } = useNearSave();
+  const { customerPreferences, updateCustomerPreferences, signUpCustomer } = useNearSave();
+  const { lang } = useLanguage();
+  const isEn = lang === 'en';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [radius, setRadius] = useState<1 | 3 | 5 | 10>(customerPreferences.notificationRadiusKm);
   const [inApp, setInApp] = useState(customerPreferences.inAppEnabled);
   const [webPush, setWebPush] = useState(customerPreferences.webPushEnabled);
@@ -24,9 +29,14 @@ export default function CustomerRegisterPage() {
     setCats((prev) => (prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    loginCustomer(name.trim() || 'வாடிக்கையாளர்', email.trim());
+    setErrorMsg('');
+    const res = await signUpCustomer(name.trim(), email.trim(), password);
+    if (!res.ok) {
+      setErrorMsg(res.message);
+      return;
+    }
     updateCustomerPreferences({
       notificationRadiusKm: radius,
       inAppEnabled: inApp,
@@ -35,7 +45,7 @@ export default function CustomerRegisterPage() {
       smsEnabled: sms,
       preferredCategories: cats,
     });
-    router.push('/explore');
+    router.push('/login');
   };
 
   return (
@@ -49,10 +59,10 @@ export default function CustomerRegisterPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-navy-900 dark:text-white">
-                அருகிலுள்ள தள்ளுபடி அறிவிப்புகள்
+                {isEn ? 'Nearby Discount Alerts' : 'அருகிலுள்ள தள்ளுபடி அறிவிப்புகள்'}
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                நீங்கள் விரும்பும் அறிவிப்புகள் மட்டுமே அனுப்பப்படும்.
+                {isEn ? 'You will only receive alerts you explicitly opt in for.' : 'நீங்கள் விரும்பும் அறிவிப்புகள் மட்டுமே அனுப்பப்படும்.'}
               </p>
             </div>
           </div>
@@ -61,21 +71,32 @@ export default function CustomerRegisterPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  முழுப் பெயர் *
+                  {isEn ? 'Full Name *' : 'முழுப் பெயர் *'}
                 </label>
-                <input required value={name} onChange={(e) => setName(e.target.value)} className="input-field mt-1" placeholder="பிரியா ராமன்" />
+                <input required value={name} onChange={(e) => setName(e.target.value)} className="input-field mt-1" placeholder={isEn ? 'Priya Raman' : 'பிரியா ராமன்'} />
               </div>
               <div>
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  மின்னஞ்சல் *
+                  {isEn ? 'Email *' : 'மின்னஞ்சல் *'}
                 </label>
                 <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="input-field mt-1 font-latin" placeholder="priya@example.com" />
               </div>
+              <div className="sm:col-span-2">
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  {isEn ? 'Password *' : 'கடவுச்சொல் (Password) *'}
+                </label>
+                <input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="input-field mt-1" placeholder="Min. 8 characters" />
+              </div>
             </div>
+            {errorMsg && (
+              <p className="rounded-xl bg-red-50 dark:bg-[#2E1418] border border-red-200 dark:border-red-500/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                {errorMsg}
+              </p>
+            )}
 
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                அறிவிப்பு தூரம்
+                {isEn ? 'Notification Radius' : 'அறிவிப்பு தூரம்'}
               </label>
               <div className="mt-2 grid grid-cols-4 gap-2">
                 {([1, 3, 5, 10] as const).map((km) => (
@@ -97,14 +118,14 @@ export default function CustomerRegisterPage() {
 
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                அறிவிப்பு வழிகள்
+                {isEn ? 'Notification Channels' : 'அறிவிப்பு வழிகள்'}
               </label>
               <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
                 {[
-                  { label: 'செயலிக்குள் அறிவிப்புகள்', val: inApp, set: setInApp },
-                  { label: 'வலைத் தள்ளு அறிவிப்பு (Web Push)', val: webPush, set: setWebPush },
-                  { label: 'மின்னஞ்சல் சுருக்கம்', val: emailAlerts, set: setEmailAlerts },
-                  { label: 'SMS (வெளிப்படையான ஒப்புதல்)', val: sms, set: setSms },
+                  { label: isEn ? 'In-app notifications' : 'செயலிக்குள் அறிவிப்புகள்', val: inApp, set: setInApp },
+                  { label: isEn ? 'Web Push alerts' : 'வலைத் தள்ளு அறிவிப்பு (Web Push)', val: webPush, set: setWebPush },
+                  { label: isEn ? 'Email digest' : 'மின்னஞ்சல் சுருக்கம்', val: emailAlerts, set: setEmailAlerts },
+                  { label: isEn ? 'SMS (explicit opt-in)' : 'SMS (வெளிப்படையான ஒப்புதல்)', val: sms, set: setSms },
                 ].map((ch) => (
                   <label
                     key={ch.label}
@@ -126,7 +147,7 @@ export default function CustomerRegisterPage() {
 
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                விரும்பும் வகைகள்
+                {isEn ? 'Preferred Categories' : 'விரும்பும் வகைகள்'}
               </label>
               <div className="mt-2 flex flex-wrap gap-2">
                 {CATEGORIES.map((cat) => {
@@ -143,7 +164,7 @@ export default function CustomerRegisterPage() {
                       }`}
                     >
                       {active && <CheckCircle2 className="inline h-3 w-3 mr-1" />}
-                      {tCategory(cat)}
+                      {isEn ? cat : tCategory(cat)}
                     </button>
                   );
                 })}
@@ -153,13 +174,14 @@ export default function CustomerRegisterPage() {
             <div className="flex items-start gap-2 rounded-xl bg-slate-50 dark:bg-[#0D1526] border border-slate-200/70 dark:border-slate-800 p-3 text-xs text-slate-600 dark:text-slate-300">
               <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-limeaccent-400 mt-0.5" />
               <span>
-                இந்திய தனியுரிமை விதிகளுக்கு உட்பட்டு உங்கள் விருப்பத்தின் பேரில் மட்டுமே
-                செய்திகள் அனுப்பப்படும்.
+                {isEn
+                  ? 'Alerts are sent only with your consent, respecting Indian privacy regulations.'
+                  : 'இந்திய தனியுரிமை விதிகளுக்கு உட்பட்டு உங்கள் விருப்பத்தின் பேரில் மட்டுமே செய்திகள் அனுப்பப்படும்.'}
               </span>
             </div>
 
             <button type="submit" className="btn-primary w-full py-3">
-              மாற்றங்களைச் சேமித்துத் தொடரவும்
+              {isEn ? 'Create Account & Continue' : 'மாற்றங்களைச் சேமித்துத் தொடரவும்'}
             </button>
           </form>
         </div>

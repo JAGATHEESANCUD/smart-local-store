@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
+  Bluetooth,
+  BluetoothConnected,
   Boxes,
   Camera,
   CameraOff,
@@ -14,6 +16,7 @@ import {
   Lock,
   Percent,
   PlusCircle,
+  Printer,
   Receipt,
   ScanBarcode,
   Search,
@@ -22,6 +25,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  ConnectedPrinter,
+  connectBluetoothPrinter,
+  disconnectBluetoothPrinter,
+  printInvoiceViaBluetooth,
+} from '@/lib/hardware/bluetoothPrinter';
+import { useHidBarcodeScanner } from '@/lib/hardware/hidScanner';
+import type { BillingInvoice } from '@/types';
 import { useNearSave } from '@/components/providers/NearSaveProvider';
 import { useLanguage } from '@/components/providers/LanguageProvider';
 import { NearSaveLogo } from '@/components/ui/NearSaveLogo';
@@ -46,7 +57,7 @@ export default function SellerAppPage() {
     currentUser,
     currentShop,
     isLiveSupabase,
-    loginDemoShopkeeper,
+    signInWithCredentials,
     logout,
     products,
     batches,
@@ -66,8 +77,10 @@ export default function SellerAppPage() {
   const { lang, setLang, t } = useLanguage();
 
   // Login-only form state (NO signup/register option!)
-  const [loginEmail, setLoginEmail] = useState('owner@freshmart.local');
+  const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
 
   const [tab, setTab] = useState<SellerTab>('overview');
   const [sheet, setSheet] = useState<SheetMode>(null);
@@ -81,6 +94,8 @@ export default function SellerAppPage() {
   const [billScanError, setBillScanError] = useState('');
   const [scanningBill, setScanningBill] = useState(false);
   const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
+  const [btPrinter, setBtPrinter] = useState<ConnectedPrinter | null>(null);
+  const [btConnecting, setBtConnecting] = useState(false);
 
   // In-app Add Product state
   const [newProd, setNewProd] = useState({
@@ -316,6 +331,69 @@ export default function SellerAppPage() {
     }
   };
 
+  useHidBarcodeScanner({
+    enabled: tab === 'billing' && billingEnabled,
+    onScan: (code) => {
+      setBillBarcodeInput(code);
+      const found = billableItems.find(
+        (i) => i.product.barcode && i.product.barcode.toLowerCase() === code.toLowerCase()
+      );
+      if (found) {
+        addToBill(found.batch.id);
+        setBillScanError('');
+        pushToast(`${found.product.name} ${t('சேர்க்கப்பட்டது', 'added')}`, undefined, 'success');
+      } else {
+        setBillScanError(t(`பார்கோடு "${code}" கிடைக்கவில்லை.`, `Barcode "${code}" not found.`));
+      }
+    },
+  });
+
+  const handleToggleBtPrinter = async () => {
+    if (btPrinter) {
+      disconnectBluetoothPrinter(btPrinter);
+      setBtPrinter(null);
+      pushToast(t('பிரிண்டர் துண்டிக்கப்பட்டது', 'Bluetooth printer disconnected'), undefined, 'info');
+      return;
+    }
+    setBtConnecting(true);
+    try {
+      const connected = await connectBluetoothPrinter();
+      setBtPrinter(connected);
+      pushToast(`${connected.name} ${t('இணைக்கப்பட்டது', 'connected')}`, undefined, 'success');
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : t('பிரிண்டர் இணைக்க முடியவில்லை', 'Printer connect failed'),
+        undefined,
+        'error'
+      );
+    } finally {
+      setBtConnecting(false);
+    }
+  };
+
+  const handlePrintAppInvoice = async (inv: BillingInvoice) => {
+    if (!btPrinter) {
+      window.print();
+      return;
+    }
+    try {
+      await printInvoiceViaBluetooth(
+        btPrinter,
+        inv,
+        currentShop?.name || 'NearSave Shop',
+        currentShop?.address,
+        currentShop?.phone
+      );
+      pushToast(t('பில் அச்சிடப்பட்டது', 'Receipt printed via Bluetooth'), undefined, 'success');
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : t('அச்சிட முடியவில்லை', 'Print failed'),
+        undefined,
+        'error'
+      );
+    }
+  };
+
   const requestPushPermission = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       pushToast('Push ஆதரவு இல்லை', 'இந்த உலாவியில் Push அறிவிப்புகள் கிடைக்காது.', 'info');
@@ -347,14 +425,18 @@ export default function SellerAppPage() {
           </div>
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              loginDemoShopkeeper(loginEmail.trim());
+              setLoginError('');
+              setLoginBusy(true);
+              const res = await signInWithCredentials(loginEmail.trim(), loginPassword, 'shopkeeper');
+              setLoginBusy(false);
+              if (!res.ok) setLoginError(res.message);
             }}
             className="mt-6 space-y-4"
           >
             <div>
-              <label className="text-xs font-semibold text-slate-300">மின்னஞ்சல்</label>
+              <label className="text-xs font-semibold text-slate-300">{t('மின்னஞ்சல்', 'Email')}</label>
               <input
                 required
                 type="email"
@@ -365,9 +447,10 @@ export default function SellerAppPage() {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-300">கடவுச்சொல்</label>
+              <label className="text-xs font-semibold text-slate-300">{t('கடவுச்சொல்', 'Password')}</label>
               <input
                 required
+                minLength={6}
                 type="password"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
@@ -375,8 +458,14 @@ export default function SellerAppPage() {
                 className="input-field mt-1"
               />
             </div>
-            <button type="submit" className="btn-primary w-full py-3">
-              <Lock className="h-4 w-4" /> உள்நுழைக
+            {loginError && (
+              <p className="rounded-xl bg-red-500/15 border border-red-500/40 px-3 py-2 text-xs text-red-200">
+                {loginError}
+              </p>
+            )}
+            <button type="submit" disabled={loginBusy} className="btn-primary w-full py-3">
+              <Lock className="h-4 w-4" />
+              {loginBusy ? t('சரிபார்க்கிறது...', 'Verifying...') : t('உள்நுழைக', 'Sign In')}
             </button>
           </form>
 
@@ -615,9 +704,10 @@ export default function SellerAppPage() {
                     className="flex gap-2"
                   >
                     <input
+                      data-hid-scanner="true"
                       value={billBarcodeInput}
                       onChange={(e) => setBillBarcodeInput(e.target.value)}
-                      placeholder="பார்கோடு எண்ணை உள்ளிடவும்..."
+                      placeholder={t('வயர்டு/வயர்லெஸ் ஸ்கேன் அல்லது பார்கோடு எண்...', 'Scan with USB/BT scanner or type barcode...')}
                       className="input-field font-mono text-xs flex-1"
                     />
                     <button type="submit" className="btn-secondary py-2 px-3 text-xs shrink-0">
@@ -723,23 +813,44 @@ export default function SellerAppPage() {
 
                 {/* Billing History */}
                 <div className="card-surface p-4 space-y-2.5">
-                  <h3 className="text-sm font-bold text-navy-900 dark:text-white">
-                    பில் பதிவுகள் ({shopInvoices.length})
-                  </h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[var(--text)]">
+                      {t('பில் பதிவுகள்', 'Bills')} ({shopInvoices.length})
+                    </h3>
+                    <button
+                      type="button"
+                      disabled={btConnecting}
+                      onClick={() => void handleToggleBtPrinter()}
+                      className="btn-accent py-1.5 px-3 text-[11px] min-h-0"
+                    >
+                      {btPrinter ? <BluetoothConnected className="h-3.5 w-3.5" /> : <Bluetooth className="h-3.5 w-3.5" />}
+                      {btPrinter ? btPrinter.name.slice(0, 12) : btConnecting ? '...' : t('BT பிரிண்டர்', 'BT Printer')}
+                    </button>
+                  </div>
                   {shopInvoices.length === 0 ? (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">இன்னும் பில்கள் எதுவும் இல்லை.</p>
+                    <p className="text-xs text-[var(--text-muted)]">{t('இன்னும் பில்கள் எதுவும் இல்லை.', 'No bills yet.')}</p>
                   ) : (
                     shopInvoices.map((inv) => (
-                      <div key={inv.id} className="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-[#0D1526] p-3 text-xs">
-                        <div>
-                          <p className="font-bold font-mono text-navy-900 dark:text-white">#{inv.invoiceNumber}</p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {inv.itemsCount} பொருட்கள் · {inv.paymentMethod.toUpperCase()} · {formatDateTime(inv.createdAt)}
+                      <div key={inv.id} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-bold font-mono text-[var(--text)]">#{inv.invoiceNumber}</p>
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            {inv.itemsCount} {t('பொருட்கள்', 'items')} · {inv.paymentMethod.toUpperCase()} · {formatDateTime(inv.createdAt)}
                           </p>
                         </div>
-                        <strong className="text-sm text-emerald-600 dark:text-limeaccent-400 font-latin">
-                          {formatCurrency(inv.totalAmount)}
-                        </strong>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <strong className="text-sm text-[var(--price)] font-latin">
+                            {formatCurrency(inv.totalAmount)}
+                          </strong>
+                          <button
+                            type="button"
+                            onClick={() => void handlePrintAppInvoice(inv)}
+                            title={t('அச்சிடு', 'Print receipt')}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--on-primary)]"
+                          >
+                            {btPrinter ? <Bluetooth className="h-3.5 w-3.5" /> : <Printer className="h-3.5 w-3.5" />}
+                          </button>
+                        </div>
                       </div>
                     ))
                   )}

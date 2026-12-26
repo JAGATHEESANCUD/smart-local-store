@@ -4,21 +4,46 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { ArrowRight, Leaf, Lock, ShieldCheck, Store } from 'lucide-react';
+import { AlertCircle, ArrowRight, Lock, ShieldCheck, Store } from 'lucide-react';
 import { CustomerHeader } from '@/components/layout/CustomerHeader';
 import { useNearSave } from '@/components/providers/NearSaveProvider';
+import { useLanguage } from '@/components/providers/LanguageProvider';
 
 export default function ShopkeeperLoginPage() {
   const router = useRouter();
-  const { loginDemoShopkeeper, isLiveSupabase } = useNearSave();
+  const { signInWithCredentials, sendPasswordReset, isLiveSupabase } = useNearSave();
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [resetSent, setResetSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [resetMsg, setResetMsg] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    loginDemoShopkeeper(email.trim() || 'owner@freshmart.local');
-    router.push('/dashboard');
+    setErrorMsg('');
+    setResetMsg('');
+    setSubmitting(true);
+    const res = await signInWithCredentials(email, password, 'shopkeeper');
+    setSubmitting(false);
+    if (res.ok) {
+      router.push('/dashboard');
+    } else {
+      setErrorMsg(res.message);
+    }
+  };
+
+  const handleForgot = async () => {
+    setErrorMsg('');
+    if (!email.trim()) {
+      setErrorMsg(
+        t('முதலில் உங்கள் மின்னஞ்சலை உள்ளிடவும்.', 'Please enter your email address first.')
+      );
+      return;
+    }
+    const res = await sendPasswordReset(email);
+    if (res.ok) setResetMsg(res.message);
+    else setErrorMsg(res.message);
   };
 
   return (
@@ -26,50 +51,40 @@ export default function ShopkeeperLoginPage() {
       <CustomerHeader />
       <main className="flex-1 flex items-center justify-center p-4 py-12">
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 1, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-8 shadow-card"
+          className="w-full max-w-md card-surface p-8"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#111827] dark:bg-emerald-400 text-white dark:text-[#07110D]">
               <Store className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-navy-900 dark:text-white">
-                கடைக்காரர் உள்நுழைவு
+              <h1 className="text-xl font-bold text-[#111827] dark:text-white">
+                {t('கடைக்காரர் உள்நுழைவு', 'Shopkeeper Login')}
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                இருப்பு, காலாவதி & தள்ளுபடிகளை நிர்வகிக்க
+              <p className="text-xs text-stone-500 dark:text-slate-400">
+                {t('இருப்பு, காலாவதி & தள்ளுபடிகளை நிர்வகிக்க', 'Manage inventory, expiry & discounts')}
               </p>
             </div>
           </div>
 
           {!isLiveSupabase && (
-            <div className="mt-5 rounded-xl border border-brand-200 dark:border-brand-700/70 bg-brand-50/70 dark:bg-brand-950/50 p-3.5">
-              <p className="text-xs font-bold text-brand-900 dark:text-limeaccent-300">
-                மாதிரி கடைப் பலகையை உடனே சோதிக்கவும்
-              </p>
-              <p className="mt-0.5 text-[11px] text-brand-700 dark:text-slate-300">
-                FreshMart மாதிரி கடையில் உள்நுழைந்து பார்கோடு ஸ்கேனர், பிராண்ட் தேடல், தள்ளுபடி
-                கணிப்பான் மற்றும் முன்பதிவுகளைச் சோதிக்கலாம்.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  loginDemoShopkeeper('owner@freshmart.local');
-                  router.push('/dashboard');
-                }}
-                className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 dark:bg-limeaccent-400 px-3 py-1.5 text-xs font-bold text-white dark:text-navy-950 hover:bg-brand-700 transition"
-              >
-                <Leaf className="h-3.5 w-3.5" /> மாதிரிப் பலகையைத் திற
-              </button>
+            <div className="mt-5 rounded-2xl border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-[#292112] p-3.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <span>
+                {t(
+                  'பாதுகாப்புக்காக டெமோ பைபாஸ் நீக்கப்பட்டுள்ளது. உண்மையான உள்நுழைவுக்கு .env.local-இல் NEXT_PUBLIC_SUPABASE_URL மற்றும் ANON_KEY சேர்க்கவும்.',
+                  'Demo bypass has been removed for security. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local to sign in with real Supabase Auth credentials.'
+                )}
+              </span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                மின்னஞ்சல் முகவரி
+              <label className="text-xs font-semibold text-stone-600 dark:text-slate-300">
+                {t('மின்னஞ்சல் முகவரி', 'Business Email')}
               </label>
               <input
                 required
@@ -82,19 +97,20 @@ export default function ShopkeeperLoginPage() {
             </div>
             <div>
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  கடவுச்சொல்
+                <label className="text-xs font-semibold text-stone-600 dark:text-slate-300">
+                  {t('கடவுச்சொல்', 'Password')}
                 </label>
                 <button
                   type="button"
-                  onClick={() => setResetSent(true)}
-                  className="text-[11px] font-semibold text-brand-600 dark:text-limeaccent-400 hover:underline"
+                  onClick={handleForgot}
+                  className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
                 >
-                  கடவுச்சொல் மறந்துவிட்டதா?
+                  {t('கடவுச்சொல் மறந்துவிட்டதா?', 'Forgot password?')}
                 </button>
               </div>
               <input
                 required
+                minLength={6}
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -103,28 +119,39 @@ export default function ShopkeeperLoginPage() {
               />
             </div>
 
-            {resetSent && (
-              <p className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-xs text-emerald-700 dark:text-limeaccent-300">
-                Supabase Auth இணைக்கப்பட்டவுடன் கடவுச்சொல் மீட்டமைப்பு இணைப்பு மின்னஞ்சலுக்கு அனுப்பப்படும்.
+            {errorMsg && (
+              <p className="rounded-xl bg-red-50 dark:bg-[#2E1418] border border-red-200 dark:border-red-500/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                {errorMsg}
               </p>
             )}
 
-            <button type="submit" className="btn-primary w-full py-3">
+            {resetMsg && (
+              <p className="rounded-xl bg-emerald-50 dark:bg-[#10261F] border border-emerald-200 dark:border-emerald-500/40 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                {resetMsg}
+              </p>
+            )}
+
+            <button type="submit" disabled={submitting} className="btn-primary w-full">
               <Lock className="h-4 w-4" />
-              உள்நுழைக
+              {submitting ? t('சரிபார்க்கிறது...', 'Verifying...') : t('உள்நுழைக', 'Sign In')}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
-          <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-limeaccent-400" />
-            <span>கடை வாரியான பாதுகாப்பு மற்றும் அணுகல் கட்டுப்பாடு</span>
+          <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-stone-500 dark:text-slate-400">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>
+              {t(
+                'சர்வர் வழி பாதுகாப்பு & கடை தனிமைப்படுத்தல்',
+                'Verified server authentication & shop isolation'
+              )}
+            </span>
           </div>
 
-          <p className="mt-5 border-t border-slate-100 dark:border-slate-800 pt-4 text-center text-xs text-slate-500 dark:text-slate-400">
-            புதிய கடைக்காரரா?{' '}
-            <Link href="/contact-admin" className="font-semibold text-brand-600 dark:text-limeaccent-400 hover:underline">
-              நிர்வாகியைத் தொடர்பு கொள்க
+          <p className="mt-5 border-t border-black/[0.06] dark:border-white/[0.07] pt-4 text-center text-xs text-stone-500 dark:text-slate-400">
+            {t('உங்கள் கடையை இணைக்க விரும்புகிறீர்களா?', 'Need a shopkeeper account?')}{' '}
+            <Link href="/contact-admin" className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
+              {t('எங்களைத் தொடர்பு கொள்ளவும்', 'Contact Us')}
             </Link>
           </p>
         </motion.div>

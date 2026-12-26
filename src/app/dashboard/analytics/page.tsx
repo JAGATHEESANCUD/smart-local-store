@@ -19,7 +19,7 @@ import { computeShopAnalytics } from '@/lib/analytics';
 import { AnimatedCounter } from '@/components/motion/MotionPrimitives';
 
 export default function AnalyticsPage() {
-  const { currentShop, products, batches, discounts, reservations, expiryThresholds } =
+  const { currentShop, products, batches, discounts, reservations, billingInvoices, expiryThresholds } =
     useNearSave();
 
   const analytics = useMemo(
@@ -30,9 +30,10 @@ export default function AnalyticsPage() {
         batches,
         discounts,
         reservations,
+        billingInvoices,
         freshMinDays: expiryThresholds.freshMinDays,
       }),
-    [currentShop?.id, products, batches, discounts, reservations, expiryThresholds.freshMinDays]
+    [currentShop?.id, products, batches, discounts, reservations, billingInvoices, expiryThresholds.freshMinDays]
   );
 
   const hasMonthlyData = analytics.monthlySeries.some((p) => p.sales > 0 || p.orders > 0);

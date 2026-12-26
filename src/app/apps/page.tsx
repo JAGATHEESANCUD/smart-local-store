@@ -15,8 +15,10 @@ import {
 import { CustomerHeader } from '@/components/layout/CustomerHeader';
 import { CustomerFooter } from '@/components/layout/CustomerFooter';
 import { InstallAppButton } from '@/components/ui/InstallAppButton';
+import { useLanguage } from '@/components/providers/LanguageProvider';
 
 export default function ConnectedAppsHubPage() {
+  const { t } = useLanguage();
   return (
     <div className="min-h-screen flex flex-col">
       <CustomerHeader />
@@ -25,13 +27,14 @@ export default function ConnectedAppsHubPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-[#10261F] border border-emerald-200 dark:border-emerald-500/40 px-3.5 py-1 text-xs font-semibold text-emerald-700 dark:text-limeaccent-300">
             <RefreshCw className="h-3.5 w-3.5" /> இணையதளத்துடன் நேரடி இணைப்பு (Live Sync)
           </span>
-          <h1 className="mt-4 text-3xl sm:text-4xl font-extrabold text-navy-900 dark:text-white">
-            NearSave மொபைல் செயலிகள்
+          <h1 className="mt-4 text-3xl sm:text-4xl font-extrabold text-[#111827] dark:text-white">
+            {t('NearSave மொபைல் செயலிகள்', 'NearSave Mobile Apps')}
           </h1>
-          <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            உங்கள் இணையதளத்துடன் நேரடியாக இணைக்கப்பட்ட இரண்டு தனித்தனி மொபைல் செயலிகள்.
-            இணையதளம் அல்லது செயலியில் செய்யும் எந்த மாற்றமும் உடனடியாக மற்ற இரண்டிலும்
-            பிரதிபலிக்கும்.
+          <p className="mt-2.5 text-sm text-stone-600 dark:text-slate-300 leading-relaxed">
+            {t(
+              'உங்கள் இணையதளத்துடன் நேரடியாக இணைக்கப்பட்ட இரண்டு தனித்தனி மொபைல் செயலிகள்.',
+              'Two dedicated mobile apps synced live with your NearSave website.'
+            )}
           </p>
           <div className="mt-4 flex justify-center">
             <InstallAppButton />

@@ -1,4 +1,4 @@
-import { Discount, Product, ProductBatch, Reservation } from '@/types';
+import { BillingInvoice, Discount, Product, ProductBatch, Reservation } from '@/types';
 import { getDaysUntilExpiry } from './expiry';
 
 export type StandardUnit = 'pcs' | 'kg' | 'g' | 'L' | 'ml' | 'packets';
@@ -82,9 +82,18 @@ export function computeShopAnalytics(params: {
   batches: ProductBatch[];
   discounts: Discount[];
   reservations: Reservation[];
+  billingInvoices?: BillingInvoice[];
   freshMinDays?: number;
 }): ComputedShopAnalytics {
-  const { shopId, products, batches, discounts, reservations, freshMinDays = 15 } = params;
+  const {
+    shopId,
+    products,
+    batches,
+    discounts,
+    reservations,
+    billingInvoices = [],
+    freshMinDays = 15,
+  } = params;
 
   const shopProducts = products.filter((p) => !shopId || p.shopId === shopId);
   const shopBatches = batches.filter((b) => !shopId || b.shopId === shopId);
@@ -95,6 +104,7 @@ export function computeShopAnalytics(params: {
       new Date(d.endsAt).getTime() > Date.now()
   );
   const shopReservations = reservations.filter((r) => !shopId || r.shopId === shopId);
+  const shopInvoices = billingInvoices.filter((inv) => !shopId || inv.shopId === shopId);
 
   const productMap = new Map(shopProducts.map((p) => [p.id, p]));
 
@@ -124,6 +134,20 @@ export function computeShopAnalytics(params: {
       cancelledOrders += 1;
     } else if (r.status === 'rejected') {
       returnedOrders += 1;
+    }
+  }
+
+  // Also include completed Seller-App billing sales in sold quantities, revenue & unit buckets
+  for (const inv of shopInvoices) {
+    completedOrders += 1;
+    totalSalesRevenue += inv.totalAmount;
+    for (const item of inv.items) {
+      totalProductsSold += item.quantity;
+      const prev = soldByProduct.get(item.productId) || { qty: 0, revenue: 0 };
+      soldByProduct.set(item.productId, {
+        qty: prev.qty + item.quantity,
+        revenue: prev.revenue + item.lineTotal,
+      });
     }
   }
 
@@ -191,7 +215,12 @@ export function computeShopAnalytics(params: {
     .slice(0, 5);
 
   // Build real Daily (last 7 days), Weekly (last 4 weeks), Monthly (last 6 months) series
+  // combining collected reservations AND seller-app billing invoices
   const collectedReservations = shopReservations.filter((r) => r.status === 'collected');
+  const salesEvents: Array<{ createdAt: string; amount: number }> = [
+    ...collectedReservations.map((r) => ({ createdAt: r.createdAt, amount: r.totalPrice })),
+    ...shopInvoices.map((inv) => ({ createdAt: inv.createdAt, amount: inv.totalAmount })),
+  ];
 
   const dailySeries: SalesSeriesPoint[] = [];
   for (let i = 6; i >= 0; i--) {
@@ -200,13 +229,13 @@ export function computeShopAnalytics(params: {
     d.setDate(d.getDate() - i);
     const next = new Date(d);
     next.setDate(d.getDate() + 1);
-    const dayOrders = collectedReservations.filter((r) => {
-      const t = new Date(r.createdAt).getTime();
+    const dayOrders = salesEvents.filter((ev) => {
+      const t = new Date(ev.createdAt).getTime();
       return t >= d.getTime() && t < next.getTime();
     });
     dailySeries.push({
       label: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
-      sales: Number(dayOrders.reduce((s, r) => s + r.totalPrice, 0).toFixed(2)),
+      sales: Number(dayOrders.reduce((s, ev) => s + ev.amount, 0).toFixed(2)),
       orders: dayOrders.length,
     });
   }
@@ -219,13 +248,13 @@ export function computeShopAnalytics(params: {
     const start = new Date(end);
     start.setDate(end.getDate() - 6);
     start.setHours(0, 0, 0, 0);
-    const wkOrders = collectedReservations.filter((r) => {
-      const t = new Date(r.createdAt).getTime();
+    const wkOrders = salesEvents.filter((ev) => {
+      const t = new Date(ev.createdAt).getTime();
       return t >= start.getTime() && t <= end.getTime();
     });
     weeklySeries.push({
       label: `W${4 - w}`,
-      sales: Number(wkOrders.reduce((s, r) => s + r.totalPrice, 0).toFixed(2)),
+      sales: Number(wkOrders.reduce((s, ev) => s + ev.amount, 0).toFixed(2)),
       orders: wkOrders.length,
     });
   }
@@ -237,13 +266,13 @@ export function computeShopAnalytics(params: {
     d.setMonth(d.getMonth() - m);
     const year = d.getFullYear();
     const month = d.getMonth();
-    const mOrders = collectedReservations.filter((r) => {
-      const dt = new Date(r.createdAt);
+    const mOrders = salesEvents.filter((ev) => {
+      const dt = new Date(ev.createdAt);
       return dt.getFullYear() === year && dt.getMonth() === month;
     });
     monthlySeries.push({
       label: d.toLocaleDateString('en-IN', { month: 'short' }),
-      sales: Number(mOrders.reduce((s, r) => s + r.totalPrice, 0).toFixed(2)),
+      sales: Number(mOrders.reduce((s, ev) => s + ev.amount, 0).toFixed(2)),
       orders: mOrders.length,
     });
   }
@@ -253,7 +282,7 @@ export function computeShopAnalytics(params: {
     totalProductsSold,
     availableStock,
     totalSalesRevenue: Number(totalSalesRevenue.toFixed(2)),
-    totalOrders: shopReservations.length,
+    totalOrders: shopReservations.length + shopInvoices.length,
     completedOrders,
     pendingOrders,
     cancelledOrders,

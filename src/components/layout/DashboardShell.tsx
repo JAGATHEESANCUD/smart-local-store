@@ -35,7 +35,7 @@ const SIDEBAR_ITEMS = [
   { href: '/dashboard/barcode', labelTa: 'பார்கோடு ஸ்கேனர்', labelEn: 'Barcode Scanner', icon: ScanBarcode },
   { href: '/dashboard/expiry', labelTa: 'காலாவதி மேலாண்மை', labelEn: 'Expiry Tracking', icon: AlertTriangle },
   { href: '/dashboard/discounts', labelTa: 'தள்ளுபடிகள்', labelEn: 'Discounts', icon: Percent },
-  { href: '/dashboard/reservations', labelTa: 'முன்பதிவுகள்', labelEn: 'Orders', icon: ClipboardList },
+  { href: '/dashboard/reservations', labelTa: 'முன்பதிவுகள்', labelEn: 'Held Items', icon: ClipboardList },
   { href: '/dashboard/notifications', labelTa: 'அறிவிப்புகள்', labelEn: 'Notifications', icon: Bell },
   { href: '/dashboard/analytics', labelTa: 'பகுப்பாய்வு', labelEn: 'Analytics', icon: BarChart3 },
   { href: '/dashboard/settings', labelTa: 'அமைப்புகள்', labelEn: 'Settings', icon: Settings },
@@ -55,40 +55,36 @@ export function DashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useLanguage();
-  const { currentUser, currentShop, loginDemoShopkeeper, logout, notifications, isLiveSupabase } =
-    useNearSave();
+  const { currentUser, currentShop, logout, notifications } = useNearSave();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const unread = notifications.filter((n) => !n.isRead).length;
 
   if (!currentUser || currentUser.role !== 'shopkeeper') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7F9FC] dark:bg-[#0B1120] p-4">
-        <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-8 text-center shadow-card">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-limeaccent-300">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg)] text-[var(--text)] p-4">
+        <div className="w-full max-w-md card-surface p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--image-bg)] text-[var(--price)]">
             <Store className="h-6 w-6" />
           </div>
-          <h1 className="mt-4 text-xl font-bold text-navy-900 dark:text-white">
-            கடைக்காரர் அணுகல் தேவை
+          <h1 className="mt-4 text-xl font-bold text-[var(--text)]">
+            {t('கடைக்காரர் அணுகல் தேவை', 'Shopkeeper Access Required')}
           </h1>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            இருப்புப் பொருட்கள், காலாவதி தேதி மற்றும் தள்ளுபடிகளை நிர்வகிக்க உங்கள் கடைக்காரர்
-            கணக்கில் உள்நுழையவும்.
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            {t(
+              'இருப்புப் பொருட்கள், காலாவதி தேதி மற்றும் தள்ளுபடிகளை நிர்வகிக்க உங்கள் சரிபார்க்கப்பட்ட கடைக்காரர் கணக்கில் உள்நுழையவும்.',
+              'Sign in with your verified shopkeeper credentials to manage inventory, expiry dates, and discounts.'
+            )}
           </p>
           <div className="mt-6 flex flex-col gap-2.5">
             <Link href="/shopkeeper/login" className="btn-primary w-full">
-              கடைக்காரர் உள்நுழைவு
+              {t('கடைக்காரர் உள்நுழைவு', 'Go to Shopkeeper Login')}
             </Link>
-            {!isLiveSupabase && (
-              <button
-                onClick={() => loginDemoShopkeeper('owner@freshmart.local')}
-                className="btn-secondary w-full"
-              >
-                மாதிரி கடைப் பலகையைத் திற (FreshMart)
-              </button>
-            )}
-            <Link href="/" className="text-xs font-medium text-slate-500 hover:text-brand-600 dark:hover:text-limeaccent-400 mt-1">
-              ← வாடிக்கையாளர் பக்கத்திற்குத் திரும்பு
+            <Link
+              href="/"
+              className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--price)] mt-1"
+            >
+              ← {t('வாடிக்கையாளர் பக்கத்திற்குத் திரும்பு', 'Back to Customer Explore')}
             </Link>
           </div>
         </div>
@@ -97,35 +93,37 @@ export function DashboardShell({
   }
 
   const SidebarContent = (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-4 h-16 border-b border-slate-200/80 dark:border-slate-800">
-        <Link href="/" className="min-w-0">
-          <NearSaveLogo compact />
-          <p className="text-[10px] font-bold text-brand-600 dark:text-limeaccent-400 pl-11 -mt-1">
-            கடைக்காரர் பலகை
-          </p>
+    <div className="flex h-full flex-col bg-[var(--header)] text-[var(--header-text)]">
+      {/* Logo block — fixed vertical stack so text never overlaps */}
+      <div className="flex items-center justify-between gap-2 px-4 py-4 border-b border-[var(--header-text)]/15">
+        <Link href="/" className="min-w-0 flex flex-col gap-1">
+          <NearSaveLogo compact onDark />
+          <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--header-text)]/75 pl-11">
+            {t('கடைக்காரர் பலகை', 'Seller Console')}
+          </span>
         </Link>
         <button
           onClick={() => setMobileOpen(false)}
-          className="lg:hidden rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+          aria-label="Close sidebar"
+          className="lg:hidden rounded-full p-1.5 text-[var(--header-text)] hover:bg-white/10 shrink-0"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       {currentShop && (
-        <div className="mx-3 mt-4 rounded-xl bg-brand-50 dark:bg-[#17213B] border border-brand-200/80 dark:border-brand-500/30 p-3">
-          <p className="text-xs font-bold text-navy-900 dark:text-white truncate font-latin">
+        <div className="mx-3 mt-4 rounded-xl bg-white/5 border border-[var(--header-text)]/20 p-3 min-w-0">
+          <p className="text-xs font-bold text-[var(--header-text)] truncate font-latin">
             {currentShop.name}
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate mt-0.5 font-latin">
+          <p className="text-[11px] text-[var(--header-text)]/70 truncate mt-0.5 font-latin">
             {currentShop.area}, {currentShop.city}
           </p>
           <Link
             href={`/shop/${currentShop.id}`}
-            className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 dark:text-limeaccent-300 hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--header-text)] underline-offset-2 hover:underline"
           >
-            பொது கடைப் பக்கம் <ExternalLink className="h-3 w-3" />
+            {t('பொது கடைப் பக்கம்', 'View public shop')} <ExternalLink className="h-3 w-3 shrink-0" />
           </Link>
         </div>
       )}
@@ -144,10 +142,10 @@ export function DashboardShell({
               href={item.href}
               onClick={() => setMobileOpen(false)}
               className={cn(
-                'relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors',
+                'relative flex items-center gap-3 rounded-full px-3.5 py-2.5 text-xs font-semibold transition-all duration-200 min-w-0',
                 active
-                  ? 'bg-brand-600 dark:bg-brand-500 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-navy-900 dark:hover:text-white'
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-sm'
+                  : 'text-[var(--header-text)]/85 hover:bg-white/10 hover:text-[var(--header-text)]'
               )}
             >
               <Icon className="h-4 w-4 shrink-0" />
@@ -155,10 +153,10 @@ export function DashboardShell({
               {item.href === '/dashboard/notifications' && unread > 0 && (
                 <span
                   className={cn(
-                    'ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold font-latin',
+                    'ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold font-latin',
                     active
-                      ? 'bg-white text-brand-700'
-                      : 'bg-brand-100 dark:bg-limeaccent-400/20 text-brand-700 dark:text-limeaccent-300'
+                      ? 'bg-[#06261C] text-[#E8D5A3]'
+                      : 'bg-[var(--offer)] text-white'
                   )}
                 >
                   {unread}
@@ -169,29 +167,33 @@ export function DashboardShell({
         })}
       </nav>
 
-      <div className="border-t border-slate-200/80 dark:border-slate-800 p-3 space-y-1">
+      <div className="border-t border-[var(--header-text)]/15 p-3 space-y-1">
         <Link
           href="/"
-          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="flex items-center gap-2.5 rounded-full px-3.5 py-2 text-xs font-medium text-[var(--header-text)]/80 hover:bg-white/10 hover:text-[var(--header-text)] transition"
         >
-          <ExternalLink className="h-3.5 w-3.5" /> வாடிக்கையாளர் பக்கம்
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{t('வாடிக்கையாளர் பக்கம்', 'Customer View')}</span>
         </Link>
         <button
           onClick={() => {
             logout();
             router.push('/');
           }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition"
+          className="flex w-full items-center gap-2.5 rounded-full px-3.5 py-2 text-xs font-medium text-red-200 hover:bg-red-500/20 transition min-w-0"
         >
-          <LogOut className="h-3.5 w-3.5" /> வெளியேறு ({currentUser.fullName})
+          <LogOut className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            {t('வெளியேறு', 'Sign Out')} ({currentUser.fullName})
+          </span>
         </button>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] dark:bg-[#0B1120] flex">
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0F172A] sticky top-0 h-screen">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex">
+      <aside className="hidden lg:block w-64 shrink-0 border-r border-[var(--border)] sticky top-0 h-screen">
         {SidebarContent}
       </aside>
 
@@ -203,14 +205,14 @@ export function DashboardShell({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
-              className="absolute inset-0 bg-navy-950/55 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             />
             <motion.aside
               initial={{ x: -280 }}
               animate={{ x: 0 }}
               exit={{ x: -280 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="relative h-full w-64 bg-white dark:bg-[#0F172A] shadow-2xl"
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="relative h-full w-64 shadow-2xl"
             >
               {SidebarContent}
             </motion.aside>
@@ -219,21 +221,32 @@ export function DashboardShell({
       </AnimatePresence>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-[#0F172A]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 min-w-0">
+        <header
+          className="sticky top-0 z-40 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5 sm:px-6 lg:px-8"
+          style={{
+            backgroundColor: 'var(--header)',
+            color: 'var(--header-text)',
+            borderColor: 'var(--border)',
+          }}
+        >
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               onClick={() => setMobileOpen(true)}
-              aria-label="மெனு திற"
-              className="lg:hidden rounded-xl border border-slate-200 dark:border-slate-700 p-2 text-navy-700 dark:text-slate-200"
+              aria-label="Open menu"
+              className="lg:hidden rounded-full border p-2 shrink-0"
+              style={{
+                borderColor: 'rgba(232, 213, 163, 0.4)',
+                color: 'var(--header-text)',
+              }}
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-xl font-bold text-navy-900 dark:text-white truncate">
+              <h1 className="text-base sm:text-xl font-bold text-[var(--header-text)] leading-tight truncate">
                 {title}
               </h1>
               {subtitle && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate hidden sm:block">
+                <p className="text-xs text-[var(--header-text)]/75 leading-snug truncate hidden sm:block mt-0.5">
                   {subtitle}
                 </p>
               )}
@@ -241,12 +254,14 @@ export function DashboardShell({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <LanguageToggle />
-            <ThemeToggle />
+            <ThemeToggle onDark />
             {action}
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0">
+          {children}
+        </main>
       </div>
     </div>
   );
