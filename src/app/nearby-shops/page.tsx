@@ -22,7 +22,8 @@ export default function NearbyShopsPage() {
   const [radiusKm, setRadiusKm] = useState<number>(10);
   const [locOpen, setLocOpen] = useState(false);
 
-  const enrichedShops = useMemo(() => {
+  // All approved shops sorted nearest-first (priority = nearby shops, visible when zooming out!)
+  const allApprovedShops = useMemo(() => {
     return shops
       .filter((s) => s.isApproved)
       .map((shop) => ({
@@ -37,9 +38,13 @@ export default function NearbyShopsPage() {
           (l) => l.shopId === shop.id && l.hasActiveDiscount
         ).length,
       }))
-      .filter((s) => s.distanceKm <= radiusKm)
       .sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [shops, publicListings, location, radiusKm]);
+  }, [shops, publicListings, location]);
+
+  const enrichedShops = useMemo(() => {
+    if (radiusKm === 0) return allApprovedShops;
+    return allApprovedShops.filter((s) => s.distanceKm <= radiusKm);
+  }, [allApprovedShops, radiusKm]);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -50,11 +55,16 @@ export default function NearbyShopsPage() {
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111827] dark:text-white">
               {t('அருகிலுள்ள கடைகள்', 'Nearby Shops')}
             </h1>
-            <p className="mt-1 text-sm text-stone-500 dark:text-slate-400">
-              {t(
-                `${location.label} பகுதியில் ${radiusKm} KM உள்ளே ${enrichedShops.length} கடைகள்`,
-                `${enrichedShops.length} approved shops within ${radiusKm} km of ${location.label}`
-              )}
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              {radiusKm === 0
+                ? t(
+                    `மொத்தம் ${allApprovedShops.length} கடைகள் (அருகிலுள்ளவை முதலில்)`,
+                    `Showing all ${allApprovedShops.length} approved shops (nearest first)`
+                  )
+                : t(
+                    `${location.label} பகுதியில் ${radiusKm} KM உள்ளே ${enrichedShops.length} கடைகள் (வரைபடத்தை சிறிதாக்கினால் அனைத்தும் தெரியும்)`,
+                    `${enrichedShops.length} shops within ${radiusKm} km of ${location.label} · zoom out map to see all ${allApprovedShops.length} shops`
+                  )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -73,23 +83,28 @@ export default function NearbyShopsPage() {
           <span className="text-xs font-semibold text-stone-500 dark:text-slate-400 mr-1">
             {t('தூரம்:', 'Distance:')}
           </span>
-          {[1, 3, 5, 10].map((km) => (
+          {[1, 3, 5, 10, 0].map((km) => (
             <button
               key={km}
               onClick={() => setRadiusKm(km)}
               className={`min-h-[40px] rounded-full px-4 py-1.5 text-xs font-semibold transition font-latin ${
                 radiusKm === km
-                  ? 'bg-[#111827] dark:bg-emerald-400 text-white dark:text-[#07110D]'
-                  : 'bg-white dark:bg-[#121821] border border-black/[0.08] dark:border-white/[0.1] text-[#111827] dark:text-slate-200'
+                  ? 'bg-[var(--primary)] text-[var(--btn-text)]'
+                  : 'bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-hover)]'
               }`}
             >
-              {t(`${km} KM உள்ளே`, `Within ${km} KM`)}
+              {km === 0 ? t('அனைத்தும்', 'All Shops') : t(`${km} KM உள்ளே`, `Within ${km} KM`)}
             </button>
           ))}
         </div>
 
-        <div className="mt-6 bezel-shell">
-          <NearbyMap center={location} shops={enrichedShops} radiusKm={radiusKm} height="420px" />
+        <div className="mt-6">
+          <NearbyMap
+            center={location}
+            shops={allApprovedShops}
+            radiusKm={radiusKm > 0 ? radiusKm : undefined}
+            height="420px"
+          />
         </div>
 
         {enrichedShops.length > 0 ? (
@@ -109,8 +124,8 @@ export default function NearbyShopsPage() {
             <h3 className="mt-3 text-base font-bold text-[#111827] dark:text-white">
               {t(`${radiusKm} KM உள்ளே கடைகள் எதுவும் இல்லை`, `No shops within ${radiusKm} km`)}
             </h3>
-            <button onClick={() => setRadiusKm(10)} className="btn-primary mt-4">
-              {t('10 KM உள்ளே காட்டு', 'Show Within 10 KM')}
+            <button onClick={() => setRadiusKm(0)} className="btn-primary mt-4">
+              {t('அனைத்து கடைகளையும் காட்டு', 'Show All Shops')}
             </button>
           </div>
         )}

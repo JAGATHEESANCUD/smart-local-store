@@ -119,6 +119,7 @@ export default function AdminDashboardPage() {
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [shopForm, setShopForm] = useState(EMPTY_SHOP_FORM);
+  const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
 
   // Confirmation modals
   const [confirmCreateOpen, setConfirmCreateOpen] = useState(false);
@@ -174,7 +175,11 @@ export default function AdminDashboardPage() {
       const res = await fetch('/api/admin/shopkeepers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'create_shopkeeper', ...form }),
+        body: JSON.stringify({
+          action: 'create_shopkeeper',
+          ...(pendingRequestId ? { requestId: pendingRequestId } : {}),
+          ...form,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -182,6 +187,7 @@ export default function AdminDashboardPage() {
       } else {
         setSuccessMsg(`Created shopkeeper "${form.fullName}" and shop "${form.shopName}".`);
         setForm(EMPTY_FORM);
+        setPendingRequestId(null);
         await loadData();
       }
     } catch (err) {
@@ -423,10 +429,31 @@ export default function AdminDashboardPage() {
         {tab === 'shopkeepers' && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
             <div className="lg:col-span-5 card-surface p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <UserPlus className="h-5 w-5 text-[var(--primary)]" />
-                <h2 className="text-base font-bold text-[var(--text)]">Create Shopkeeper Account</h2>
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <div className="flex items-center gap-2">
+                  <UserPlus className="h-5 w-5 text-[var(--primary)]" />
+                  <h2 className="text-base font-bold text-[var(--text)]">
+                    {pendingRequestId ? 'Review & Create Account' : 'Create Shopkeeper Account'}
+                  </h2>
+                </div>
+                {pendingRequestId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingRequestId(null);
+                      setForm(EMPTY_FORM);
+                    }}
+                    className="text-xs font-semibold text-[var(--text-muted)] hover:text-red-500"
+                  >
+                    Cancel Review
+                  </button>
+                )}
               </div>
+              {pendingRequestId && (
+                <div className="mb-3 rounded-lg border border-[var(--primary)]/40 bg-[var(--surface-hover)] px-3 py-2 text-xs text-[var(--text)]">
+                  Reviewing request for <strong>{form.shopName}</strong>. Set an initial password and lock the exact <strong>map location</strong> below before creating.
+                </div>
+              )}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -824,12 +851,28 @@ export default function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setApproveTarget(req);
-                                  setApprovePassword('');
+                                  setForm({
+                                    fullName: req.owner_name,
+                                    email: req.email,
+                                    password: '',
+                                    phone: req.phone,
+                                    shopName: req.shop_name,
+                                    category: req.category,
+                                    address: req.address,
+                                    area: req.area,
+                                    city: req.city,
+                                    pincode: req.pincode,
+                                    openingHours: req.opening_hours,
+                                    latitude: 13.0418,
+                                    longitude: 80.2341,
+                                  });
+                                  setPendingRequestId(req.id);
+                                  setTab('shopkeepers');
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
                                 }}
                                 className="btn-primary min-h-0 py-2 px-4 text-xs"
                               >
-                                <CheckCircle2 className="h-3.5 w-3.5" /> Approve & Create
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Review & Create
                               </button>
                               <button
                                 type="button"

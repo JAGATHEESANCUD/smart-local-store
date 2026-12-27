@@ -26,8 +26,8 @@ import { cn, formatDateTime } from '@/lib/utils';
 
 const NAV_LINKS = [
   { href: '/', labelTa: 'முகப்பு', labelEn: 'Home' },
-  { href: '/nearby-shops', labelTa: 'அருகிலுள்ள கடைகள்', labelEn: 'Nearby Shops' },
-  { href: '/deals', labelTa: 'தள்ளுபடி பொருட்கள்', labelEn: 'Discounts' },
+  { href: '/nearby-shops', labelTa: 'கடைகள்', labelEn: 'Nearby Shops' },
+  { href: '/deals', labelTa: 'தள்ளுபடி', labelEn: 'Discounts' },
   { href: '/explore#categories', labelTa: 'வகைகள்', labelEn: 'Categories' },
 ];
 
@@ -79,14 +79,14 @@ export function CustomerHeader() {
       <header className="sticky top-0 z-50 glass-nav">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           {/* Logo + Location */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <Link href="/" className="shrink-0">
               <NearSaveLogo compact onDark />
             </Link>
 
             <button
               onClick={() => setLocOpen(true)}
-              className="hidden md:flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)] transition-all duration-200 max-w-[190px] hover:bg-[var(--surface-hover)]"
+              className="hidden xl:flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] transition-all duration-200 max-w-[165px] shrink-0 hover:bg-[var(--surface-hover)]"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
               <span className="truncate font-latin">{location.area}, {location.city}</span>
@@ -95,7 +95,7 @@ export function CustomerHeader() {
           </div>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center justify-center gap-1 flex-1 min-w-0 px-2">
             {NAV_LINKS.map((link) => {
               const active = pathname === link.href;
               return (
@@ -103,7 +103,7 @@ export function CustomerHeader() {
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    'rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 whitespace-nowrap',
+                    'rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 whitespace-nowrap shrink-0 leading-normal',
                     active
                       ? 'bg-[var(--primary)] text-[var(--btn-text)]'
                       : 'text-[var(--text)] hover:bg-[var(--surface-hover)]'
