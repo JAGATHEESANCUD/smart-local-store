@@ -201,12 +201,12 @@ export function NearSaveProvider({
   isLiveSupabase?: boolean;
 }) {
   const [isHydrated, setIsHydrated] = useState(false);
-  const [shops, setShops] = useState<Shop[]>(INITIAL_SHOPS);
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
-  const [batches, setBatches] = useState<ProductBatch[]>(INITIAL_BATCHES);
-  const [discounts, setDiscounts] = useState<Discount[]>(INITIAL_DISCOUNTS);
-  const [reservations, setReservations] = useState<Reservation[]>(INITIAL_RESERVATIONS);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [shops, setShops] = useState<Shop[]>(isLiveSupabase ? [] : INITIAL_SHOPS);
+  const [products, setProducts] = useState<Product[]>(isLiveSupabase ? [] : INITIAL_PRODUCTS);
+  const [batches, setBatches] = useState<ProductBatch[]>(isLiveSupabase ? [] : INITIAL_BATCHES);
+  const [discounts, setDiscounts] = useState<Discount[]>(isLiveSupabase ? [] : INITIAL_DISCOUNTS);
+  const [reservations, setReservations] = useState<Reservation[]>(isLiveSupabase ? [] : INITIAL_RESERVATIONS);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(isLiveSupabase ? [] : INITIAL_NOTIFICATIONS);
   const [billingInvoices, setBillingInvoices] = useState<BillingInvoice[]>([]);
   const [storeRequests, setStoreRequests] = useState<StoreRequest[]>([]);
   const [shopkeeperAccounts, setShopkeeperAccounts] = useState<ShopkeeperAccount[]>([
@@ -229,22 +229,24 @@ export function NearSaveProvider({
     useState<CustomerPreferences>(DEFAULT_CUSTOMER_PREFS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Hydrate from localStorage on client mount
+  // Hydrate from localStorage ONLY in demo mode (never leak demo data into live Supabase accounts)
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.shops?.length) setShops(parsed.shops);
-        if (parsed.products?.length) setProducts(parsed.products);
-        if (parsed.batches?.length) setBatches(parsed.batches);
-        if (parsed.discounts) setDiscounts(parsed.discounts);
-        if (parsed.reservations) setReservations(parsed.reservations);
-        if (parsed.notifications) setNotifications(parsed.notifications);
-        if (parsed.billingInvoices) setBillingInvoices(parsed.billingInvoices);
-        if (parsed.storeRequests) setStoreRequests(parsed.storeRequests);
-        if (parsed.shopkeeperAccounts?.length) setShopkeeperAccounts(parsed.shopkeeperAccounts);
-        // Never restore unverified currentUser roles from localStorage (prevents forgery).
+        if (!isLiveSupabase) {
+          if (parsed.shops?.length) setShops(parsed.shops);
+          if (parsed.products?.length) setProducts(parsed.products);
+          if (parsed.batches?.length) setBatches(parsed.batches);
+          if (parsed.discounts) setDiscounts(parsed.discounts);
+          if (parsed.reservations) setReservations(parsed.reservations);
+          if (parsed.notifications) setNotifications(parsed.notifications);
+          if (parsed.billingInvoices) setBillingInvoices(parsed.billingInvoices);
+          if (parsed.storeRequests) setStoreRequests(parsed.storeRequests);
+          if (parsed.shopkeeperAccounts?.length) setShopkeeperAccounts(parsed.shopkeeperAccounts);
+        }
+        // Always keep harmless UI preferences
         if (parsed.location) setLocationState(parsed.location);
         if (parsed.expiryThresholds) setExpiryThresholds(parsed.expiryThresholds);
         if (parsed.customerPreferences) setCustomerPreferences(parsed.customerPreferences);
@@ -254,34 +256,76 @@ export function NearSaveProvider({
     } finally {
       setIsHydrated(true);
     }
-  }, []);
+  }, [isLiveSupabase]);
 
-  // Persist changes
+  // Live Supabase sync: load approved shops (for map & discovery) and current shopkeeper's data
+  useEffect(() => {
+    if (!isLiveSupabase) return;
+    let cancelled = false;
+    (async () => {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) return;
+      const { data: shopRows } = await supabase
+        .from('shops')
+        .select('*')
+        .eq('is_approved', true)
+        .order('created_at', { ascending: false });
+      if (!cancelled && shopRows) {
+        const mapped: Shop[] = shopRows.map((s) => ({
+          id: s.id,
+          ownerId: s.owner_id,
+          name: s.name,
+          description: s.description || undefined,
+          category: s.category,
+          address: s.address,
+          area: s.area || '',
+          city: s.city,
+          pincode: s.pincode || '',
+          latitude: Number(s.latitude),
+          longitude: Number(s.longitude),
+          phone: s.phone,
+          openingHours: s.opening_hours,
+          imageUrl: s.image_url || '/nearsave-logo.webp',
+          rating: Number(s.rating || 4.5),
+          isApproved: Boolean(s.is_approved),
+          billingEnabled: Boolean(s.billing_enabled),
+          createdAt: s.created_at || new Date().toISOString(),
+        }));
+        setShops(mapped);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLiveSupabase, currentUser?.id]);
+
+  // Persist demo catalog only in demo mode; always persist UI preferences
   useEffect(() => {
     if (!isHydrated) return;
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          shops,
-          products,
-          batches,
-          discounts,
-          reservations,
-          notifications,
-          billingInvoices,
-          storeRequests,
-          shopkeeperAccounts,
-          location,
-          expiryThresholds,
-          customerPreferences,
-        })
-      );
+      const payload = isLiveSupabase
+        ? { location, expiryThresholds, customerPreferences }
+        : {
+            shops,
+            products,
+            batches,
+            discounts,
+            reservations,
+            notifications,
+            billingInvoices,
+            storeRequests,
+            shopkeeperAccounts,
+            location,
+            expiryThresholds,
+            customerPreferences,
+          };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore quota errors
     }
   }, [
     isHydrated,
+    isLiveSupabase,
     shops,
     products,
     batches,
@@ -336,7 +380,8 @@ export function NearSaveProvider({
 
   const currentShop = useMemo(() => {
     if (!currentUser || currentUser.role !== 'shopkeeper') return null;
-    return shops.find((s) => s.id === currentUser.shopId || s.ownerId === currentUser.id) || shops[0] || null;
+    // Strict isolation: never fall back to another shopkeeper's shop (shops[0])
+    return shops.find((s) => s.id === currentUser.shopId || s.ownerId === currentUser.id) || null;
   }, [currentUser, shops]);
 
   // Build safe public listings:
@@ -1025,9 +1070,27 @@ export function NearSaveProvider({
       setShops((prev) =>
         prev.map((s) => (s.id === currentShop.id ? { ...s, ...updates } : s))
       );
+      if (isLiveSupabase) {
+        const supabase = createSupabaseBrowserClient();
+        if (supabase) {
+          const dbUpdates: Record<string, unknown> = {};
+          if (updates.name !== undefined) dbUpdates.name = updates.name;
+          if (updates.category !== undefined) dbUpdates.category = updates.category;
+          if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
+          if (updates.openingHours !== undefined) dbUpdates.opening_hours = updates.openingHours;
+          if (updates.address !== undefined) dbUpdates.address = updates.address;
+          if (updates.description !== undefined) dbUpdates.description = updates.description;
+          if (updates.imageUrl !== undefined) dbUpdates.image_url = updates.imageUrl;
+          if (updates.latitude !== undefined) dbUpdates.latitude = updates.latitude;
+          if (updates.longitude !== undefined) dbUpdates.longitude = updates.longitude;
+          if (Object.keys(dbUpdates).length > 0) {
+            void supabase.from('shops').update(dbUpdates).eq('id', currentShop.id);
+          }
+        }
+      }
       pushToast('Shop profile updated', 'Your public shop page reflects these changes.');
     },
-    [currentShop, pushToast]
+    [currentShop, isLiveSupabase, pushToast]
   );
 
   const toggleBillingEnabled = useCallback(

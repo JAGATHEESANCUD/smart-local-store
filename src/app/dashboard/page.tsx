@@ -11,7 +11,6 @@ import {
   Package,
   PieChart as PieChartIcon,
   PlusCircle,
-  Scale,
   ScanBarcode,
   ShoppingCart,
   TrendingUp,
@@ -352,7 +351,7 @@ export default function DashboardOverviewPage() {
 
       {/* Bottom Row */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5 card-surface p-5 min-w-0">
+        <div className="lg:col-span-8 card-surface p-5 min-w-0">
           <div className="flex items-center gap-2 mb-4">
             <Trophy className="h-5 w-5 shrink-0 text-[var(--price)]" />
             <h3 className="text-base font-bold text-[var(--text)]">
@@ -395,43 +394,8 @@ export default function DashboardOverviewPage() {
           )}
         </div>
 
-        <div className="lg:col-span-4 card-surface p-5 min-w-0">
-          <div className="flex items-center gap-2 mb-4">
-            <Scale className="h-5 w-5 shrink-0 text-[var(--price)]" />
-            <h3 className="text-base font-bold text-[var(--text)]">
-              {t('அலகு வாரியாக இருப்பு', 'Stock by Unit')}
-            </h3>
-          </div>
-          {analytics.stockByUnit.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3">
-              {analytics.stockByUnit.map((u) => (
-                <div
-                  key={u.unit}
-                  className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-center min-w-0"
-                >
-                  <p className="text-xl font-extrabold text-[var(--price)] font-latin truncate">
-                    {u.available}{' '}
-                    <span className="text-xs font-semibold text-[var(--text-muted)]">
-                      {u.label}
-                    </span>
-                  </p>
-                  <p className="mt-1 text-[11px] text-[var(--text-muted)] font-latin">
-                    +{u.added} / −{u.sold}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] p-8 text-center">
-              <p className="text-xs font-medium text-[var(--text-muted)]">
-                {t('pcs, kg, g, L, ml, packets வாரியாக இருப்பு இங்கே காட்டப்படும்.', 'Unit-separated inventory will appear here.')}
-              </p>
-            </div>
-          )}
-        </div>
-
         <div
-          className="lg:col-span-3 rounded-xl border border-[var(--border)] p-6 flex flex-col justify-between min-w-0"
+          className="lg:col-span-4 rounded-xl border border-[var(--border)] p-6 flex flex-col justify-between min-w-0"
           style={{ backgroundColor: 'var(--header)', color: 'var(--header-text)' }}
         >
           <div>
