@@ -11,6 +11,7 @@ import {
   Package,
   PieChart as PieChartIcon,
   PlusCircle,
+  Receipt,
   ScanBarcode,
   ShoppingCart,
   TrendingUp,
@@ -107,8 +108,14 @@ export default function DashboardOverviewPage() {
       action={
         <div className="flex items-center gap-2">
           <Link
+            href="/dashboard/billing"
+            className="btn-secondary text-xs hidden sm:inline-flex py-2 px-3.5 min-h-0"
+          >
+            <Receipt className="h-3.5 w-3.5" /> {t('பில்லிங்', 'Billing')}
+          </Link>
+          <Link
             href="/dashboard/barcode"
-            className="btn-secondary text-xs hidden sm:inline-flex py-2 px-4 min-h-0"
+            className="btn-secondary text-xs hidden md:inline-flex py-2 px-3.5 min-h-0"
           >
             <ScanBarcode className="h-3.5 w-3.5" /> {t('ஸ்கேன்', 'Scan')}
           </Link>

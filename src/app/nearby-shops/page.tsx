@@ -63,8 +63,8 @@ export default function NearbyShopsPage() {
               {t('GPS பயன்படுத்து', 'Use GPS')}
             </button>
             <button onClick={() => setLocOpen(true)} className="btn-secondary text-xs">
-              <MapPin className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              {t('இருப்பிடத்தை மாற்று', 'Change Area')}
+              <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" />
+              {t('என் இடம்', 'My Location')}
             </button>
           </div>
         </div>

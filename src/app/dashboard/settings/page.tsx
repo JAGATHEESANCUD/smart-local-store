@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Globe, Image as ImageIcon, MapPin, Monitor, Moon, RotateCcw, Save, Sun } from 'lucide-react';
+import { Globe, Image as ImageIcon, Monitor, Moon, RotateCcw, Save, Sun } from 'lucide-react';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { useNearSave } from '@/components/providers/NearSaveProvider';
 import { useTheme, ThemeMode } from '@/components/providers/ThemeProvider';
@@ -13,10 +13,9 @@ import { FALLBACK_SHOP_IMAGE } from '@/lib/seed-data';
 const DEFAULT_SHOP_IMAGE = FALLBACK_SHOP_IMAGE;
 
 export default function SettingsPage() {
-  const { currentShop, updateShopProfile, resetDemoData, isLiveSupabase, pushToast } = useNearSave();
+  const { currentShop, updateShopProfile, resetDemoData, isLiveSupabase } = useNearSave();
   const { theme, setTheme } = useTheme();
   const { lang, setLang, t } = useLanguage();
-  const [gpsBusy, setGpsBusy] = useState(false);
 
   const [form, setForm] = useState({
     name: currentShop?.name || '',
@@ -26,8 +25,6 @@ export default function SettingsPage() {
     address: currentShop?.address || '',
     description: currentShop?.description || '',
     imageUrl: currentShop?.imageUrl || DEFAULT_SHOP_IMAGE,
-    latitude: currentShop?.latitude ?? 13.0418,
-    longitude: currentShop?.longitude ?? 80.2341,
   });
 
   useEffect(() => {
@@ -40,41 +37,14 @@ export default function SettingsPage() {
       address: currentShop.address || '',
       description: currentShop.description || '',
       imageUrl: currentShop.imageUrl || DEFAULT_SHOP_IMAGE,
-      latitude: currentShop.latitude ?? 13.0418,
-      longitude: currentShop.longitude ?? 80.2341,
     });
   }, [currentShop]);
-
-  const handleUseGps = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      pushToast(t('GPS ஆதரவு இல்லை', 'GPS not supported on this device'), undefined, 'error');
-      return;
-    }
-    setGpsBusy(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setForm((prev) => ({
-          ...prev,
-          latitude: Number(pos.coords.latitude.toFixed(6)),
-          longitude: Number(pos.coords.longitude.toFixed(6)),
-        }));
-        pushToast(t('கடை இடம் பெறப்பட்டது', 'Shop GPS coordinates updated'), t('சேமிக்க மாற்றங்களைச் சேமிக்க அழுத்தவும்', 'Click Save Changes to update the map'), 'success');
-        setGpsBusy(false);
-      },
-      () => {
-        pushToast(t('இருப்பிட அனுமதி மறுக்கப்பட்டது', 'Location permission denied'), undefined, 'error');
-        setGpsBusy(false);
-      }
-    );
-  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     updateShopProfile({
       ...form,
       imageUrl: form.imageUrl.trim() || DEFAULT_SHOP_IMAGE,
-      latitude: Number(form.latitude),
-      longitude: Number(form.longitude),
     });
   };
 
@@ -88,8 +58,8 @@ export default function SettingsPage() {
     <DashboardShell
       title={t('கடை விவரங்கள் & அமைப்புகள்', 'Shop Profile & Settings')}
       subtitle={t(
-        'பொது கடைப் பக்க விவரங்கள், படம், வரைபட இடம் மற்றும் தீம் விருப்பங்களை நிர்வகிக்கவும்',
-        'Manage your public shop details, reference image, map location, and theme.'
+        'பொது கடைப் பக்க விவரங்கள், படம் மற்றும் தீம் விருப்பங்களை நிர்வகிக்கவும்',
+        'Manage your public shop details, reference image, and theme.'
       )}
     >
       <div className="max-w-2xl space-y-6">
@@ -250,49 +220,6 @@ export default function SettingsPage() {
               onChange={(e) => setForm({ ...form, address: e.target.value })}
               className="input-field mt-1 font-latin"
             />
-          </div>
-
-          {/* Map Coordinates for Nearby Shops Map */}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-bold text-[var(--text)] flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-[var(--primary)]" />
-                {t('வரைபட இடம் (Map Coordinates)', 'Map Location (GPS Coordinates)')}
-              </label>
-              <button
-                type="button"
-                disabled={gpsBusy}
-                onClick={handleUseGps}
-                className="btn-secondary min-h-0 py-1.5 px-3 text-[11px]"
-              >
-                <MapPin className="h-3.5 w-3.5" />
-                {gpsBusy ? t('கண்டறிகிறது...', 'Locating...') : t('என் தற்போதைய இடம்', 'Use My GPS')}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-semibold text-[var(--text-muted)]">Latitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  value={form.latitude}
-                  onChange={(e) => setForm({ ...form, latitude: Number(e.target.value) })}
-                  className="input-field mt-1 font-mono text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-[var(--text-muted)]">Longitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  value={form.longitude}
-                  onChange={(e) => setForm({ ...form, longitude: Number(e.target.value) })}
-                  className="input-field mt-1 font-mono text-xs"
-                />
-              </div>
-            </div>
           </div>
 
           <div>

@@ -1,13 +1,17 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
+  ExternalLink,
   LogOut,
+  MapPin,
   PlusCircle,
   RefreshCw,
   ShieldCheck,
@@ -17,6 +21,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
+
+const ShopLocationPicker = dynamic(() => import('@/components/maps/ShopLocationPicker'), {
+  ssr: false,
+  loading: () => <div className="skeleton h-[220px] w-full rounded-xl" />,
+});
 import { NearSaveLogo } from '@/components/ui/NearSaveLogo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -35,7 +44,10 @@ interface ShopRow {
   address?: string;
   pincode?: string;
   opening_hours?: string;
+  latitude?: number;
+  longitude?: number;
   is_approved: boolean;
+  created_at?: string;
 }
 
 interface AdminShopkeeperRow {
@@ -76,6 +88,8 @@ const EMPTY_FORM = {
   city: 'Chennai',
   pincode: '600001',
   openingHours: '8:00 AM – 9:30 PM',
+  latitude: 13.0418,
+  longitude: 80.2341,
 };
 
 const EMPTY_SHOP_FORM = {
@@ -87,6 +101,8 @@ const EMPTY_SHOP_FORM = {
   pincode: '600001',
   phone: '',
   openingHours: '8:00 AM – 9:30 PM',
+  latitude: 13.0418,
+  longitude: 80.2341,
 };
 
 export default function AdminDashboardPage() {
@@ -119,6 +135,7 @@ export default function AdminDashboardPage() {
   const [approveTarget, setApproveTarget] = useState<StoreRequestRow | null>(null);
   const [approvePassword, setApprovePassword] = useState('');
   const [rejectTarget, setRejectTarget] = useState<StoreRequestRow | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -483,6 +500,38 @@ export default function AdminDashboardPage() {
                   <input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="City" className="input-field" />
                   <input value={form.pincode} onChange={(e) => setForm({ ...form, pincode: e.target.value })} placeholder="PIN Code" className="input-field" />
                 </div>
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2">
+                  <p className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" /> Fixed Shop Location (Admin Only)
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      step="any"
+                      value={form.latitude}
+                      onChange={(e) => setForm({ ...form, latitude: Number(e.target.value) })}
+                      placeholder="Latitude"
+                      className="input-field font-mono text-xs"
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      value={form.longitude}
+                      onChange={(e) => setForm({ ...form, longitude: Number(e.target.value) })}
+                      placeholder="Longitude"
+                      className="input-field font-mono text-xs"
+                    />
+                  </div>
+                  <ShopLocationPicker
+                    latitude={form.latitude}
+                    longitude={form.longitude}
+                    onChange={(lat, lng) => setForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))}
+                    height="220px"
+                  />
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Pan, zoom, click, or drag the pin to lock this shop&apos;s permanent location.
+                  </p>
+                </div>
                 <button type="submit" className="btn-primary w-full">
                   <UserPlus className="h-4 w-4" /> Review & Create Account
                 </button>
@@ -501,34 +550,84 @@ export default function AdminDashboardPage() {
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {shopkeepers.map((row) => (
-                    <div key={row.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm truncate">{row.fullName}</p>
-                        <p className="text-xs text-[var(--text-muted)] truncate">{row.email}</p>
-                        {row.shop && (
-                          <p className="mt-1 text-xs font-medium text-[var(--primary)] truncate">
-                            {row.shop.name} · {row.shop.category} · {row.shop.area}, {row.shop.city}
-                          </p>
+                  {shopkeepers.map((row) => {
+                    const isOpen = expandedId === `sk-${row.id}`;
+                    return (
+                      <div key={row.id} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4">
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm truncate">{row.fullName}</p>
+                            <p className="text-xs text-[var(--text-muted)] truncate">{row.email}</p>
+                            {row.shop && (
+                              <p className="mt-1 text-xs font-medium text-[var(--primary)] truncate">
+                                {row.shop.name} · {row.shop.category} · {row.shop.area}, {row.shop.city}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedId(isOpen ? null : `sk-${row.id}`)}
+                              className="btn-secondary min-h-0 py-2 px-3 text-xs"
+                            >
+                              <span>{isOpen ? 'Hide' : 'Details'}</span>
+                              <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteTarget({
+                                  kind: 'shopkeeper',
+                                  id: row.id,
+                                  label: row.fullName,
+                                  email: row.email,
+                                });
+                                setDeleteConfirmText('');
+                              }}
+                              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-300 hover:bg-red-500 hover:text-white transition"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Remove Account
+                            </button>
+                          </div>
+                        </div>
+
+                        {isOpen && (
+                          <div className="border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-xs grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+                            <div><span className="text-[var(--text-muted)]">Phone:</span> <strong className="ml-1">{row.phone || row.shop?.phone || '—'}</strong></div>
+                            <div><span className="text-[var(--text-muted)]">Account Created:</span> <strong className="ml-1">{row.createdAt ? new Date(row.createdAt).toLocaleDateString('en-IN') : '—'}</strong></div>
+                            {row.shop ? (
+                              <>
+                                <div><span className="text-[var(--text-muted)]">Shop Name:</span> <strong className="ml-1">{row.shop.name}</strong></div>
+                                <div><span className="text-[var(--text-muted)]">Category:</span> <strong className="ml-1">{row.shop.category}</strong></div>
+                                <div className="sm:col-span-2"><span className="text-[var(--text-muted)]">Address:</span> <strong className="ml-1">{row.shop.address || `${row.shop.area}, ${row.shop.city}`}</strong></div>
+                                <div><span className="text-[var(--text-muted)]">Area / City:</span> <strong className="ml-1">{row.shop.area}, {row.shop.city}</strong></div>
+                                <div><span className="text-[var(--text-muted)]">PIN Code:</span> <strong className="ml-1 font-mono">{row.shop.pincode || '—'}</strong></div>
+                                <div><span className="text-[var(--text-muted)]">Opening Hours:</span> <strong className="ml-1">{row.shop.opening_hours || '—'}</strong></div>
+                                <div><span className="text-[var(--text-muted)]">Status:</span> <strong className="ml-1 text-[var(--primary)]">{row.shop.is_approved ? 'Approved' : 'Pending'}</strong></div>
+                                {row.shop.latitude != null && row.shop.longitude != null && (
+                                  <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]">
+                                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                                      GPS: {row.shop.latitude}, {row.shop.longitude}
+                                    </span>
+                                    <a
+                                      href={`https://www.google.com/maps?q=${row.shop.latitude},${row.shop.longitude}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] hover:underline"
+                                    >
+                                      View on Google Maps <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <div className="sm:col-span-2 text-[var(--text-muted)]">No shop linked to this account yet.</div>
+                            )}
+                          </div>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteTarget({
-                            kind: 'shopkeeper',
-                            id: row.id,
-                            label: row.fullName,
-                            email: row.email,
-                          });
-                          setDeleteConfirmText('');
-                        }}
-                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-300 hover:bg-red-500 hover:text-white transition"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Remove Account
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -563,6 +662,35 @@ export default function AdminDashboardPage() {
                   <input value={shopForm.phone} onChange={(e) => setShopForm({ ...shopForm, phone: e.target.value })} placeholder="Phone" className="input-field" />
                   <input value={shopForm.pincode} onChange={(e) => setShopForm({ ...shopForm, pincode: e.target.value })} placeholder="PIN Code" className="input-field" />
                 </div>
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2">
+                  <p className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-[var(--primary)]" /> Fixed Shop Location (Admin Only)
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      step="any"
+                      value={shopForm.latitude}
+                      onChange={(e) => setShopForm({ ...shopForm, latitude: Number(e.target.value) })}
+                      placeholder="Latitude"
+                      className="input-field font-mono text-xs"
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      value={shopForm.longitude}
+                      onChange={(e) => setShopForm({ ...shopForm, longitude: Number(e.target.value) })}
+                      placeholder="Longitude"
+                      className="input-field font-mono text-xs"
+                    />
+                  </div>
+                  <ShopLocationPicker
+                    latitude={shopForm.latitude}
+                    longitude={shopForm.longitude}
+                    onChange={(lat, lng) => setShopForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))}
+                    height="220px"
+                  />
+                </div>
                 <button type="submit" className="btn-primary w-full">
                   <Store className="h-4 w-4" /> Review & Add Shop
                 </button>
@@ -581,27 +709,67 @@ export default function AdminDashboardPage() {
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {shops.map((shop) => (
-                    <div key={shop.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm truncate">{shop.name}</p>
-                        <p className="text-xs text-[var(--text-muted)] truncate">
-                          {shop.category} · {shop.area}, {shop.city} {shop.pincode ? `· ${shop.pincode}` : ''}
-                        </p>
-                        {shop.phone && <p className="text-xs text-[var(--primary)] mt-0.5">{shop.phone}</p>}
+                  {shops.map((shop) => {
+                    const isOpen = expandedId === `sh-${shop.id}`;
+                    return (
+                      <div key={shop.id} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4">
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm truncate">{shop.name}</p>
+                            <p className="text-xs text-[var(--text-muted)] truncate">
+                              {shop.category} · {shop.area}, {shop.city} {shop.pincode ? `· ${shop.pincode}` : ''}
+                            </p>
+                            {shop.phone && <p className="text-xs text-[var(--primary)] mt-0.5">{shop.phone}</p>}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedId(isOpen ? null : `sh-${shop.id}`)}
+                              className="btn-secondary min-h-0 py-2 px-3 text-xs"
+                            >
+                              <span>{isOpen ? 'Hide' : 'Details'}</span>
+                              <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteTarget({ kind: 'shop', id: shop.id, label: shop.name });
+                                setDeleteConfirmText('');
+                              }}
+                              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-300 hover:bg-red-500 hover:text-white transition"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Remove Shop
+                            </button>
+                          </div>
+                        </div>
+
+                        {isOpen && (
+                          <div className="border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-xs grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+                            <div className="sm:col-span-2"><span className="text-[var(--text-muted)]">Address:</span> <strong className="ml-1">{shop.address || `${shop.area}, ${shop.city}`}</strong></div>
+                            <div><span className="text-[var(--text-muted)]">Opening Hours:</span> <strong className="ml-1">{shop.opening_hours || '—'}</strong></div>
+                            <div><span className="text-[var(--text-muted)]">Status:</span> <strong className="ml-1 text-[var(--primary)]">{shop.is_approved ? 'Approved' : 'Pending'}</strong></div>
+                            <div><span className="text-[var(--text-muted)]">PIN Code:</span> <strong className="ml-1 font-mono">{shop.pincode || '—'}</strong></div>
+                            <div><span className="text-[var(--text-muted)]">Phone:</span> <strong className="ml-1">{shop.phone || '—'}</strong></div>
+                            {shop.latitude != null && shop.longitude != null && (
+                              <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]">
+                                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                                  GPS: {shop.latitude}, {shop.longitude}
+                                </span>
+                                <a
+                                  href={`https://www.google.com/maps?q=${shop.latitude},${shop.longitude}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] hover:underline"
+                                >
+                                  View on Google Maps <ExternalLink className="h-3 w-3" />
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteTarget({ kind: 'shop', id: shop.id, label: shop.name });
-                          setDeleteConfirmText('');
-                        }}
-                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-400/50 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-300 hover:bg-red-500 hover:text-white transition"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Remove Shop
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -622,46 +790,80 @@ export default function AdminDashboardPage() {
               </p>
             ) : (
               <div className="space-y-3">
-                {requests.map((req) => (
-                  <div key={req.id} className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-bold text-sm">{req.shop_name}</p>
-                        <span className="badge text-[10px] py-0.5 px-2 uppercase">
-                          {req.status}
-                        </span>
+                {requests.map((req) => {
+                  const isOpen = expandedId === `rq-${req.id}`;
+                  return (
+                    <div key={req.id} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
+                      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-4">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-sm">{req.shop_name}</p>
+                            <span className="badge text-[10px] py-0.5 px-2 uppercase">
+                              {req.status}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[var(--text-muted)]">
+                            {req.owner_name} · {req.email} · {req.phone}
+                          </p>
+                          <p className="text-xs text-[var(--primary)]">
+                            {req.category} · {req.area}, {req.city} ({req.pincode})
+                          </p>
+                          {req.notes && <p className="text-xs italic text-[var(--text-muted)]">&ldquo;{req.notes}&rdquo;</p>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedId(isOpen ? null : `rq-${req.id}`)}
+                            className="btn-secondary min-h-0 py-2 px-3 text-xs"
+                          >
+                            <span>{isOpen ? 'Hide' : 'Details'}</span>
+                            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+                          </button>
+                          {req.status === 'pending' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setApproveTarget(req);
+                                  setApprovePassword('');
+                                }}
+                                className="btn-primary min-h-0 py-2 px-4 text-xs"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Approve & Create
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRejectTarget(req)}
+                                className="btn-secondary min-h-0 py-2 px-3 text-xs text-red-600 dark:text-red-300"
+                              >
+                                <X className="h-3.5 w-3.5" /> Reject
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {req.owner_name} · {req.email} · {req.phone}
-                      </p>
-                      <p className="text-xs text-[var(--primary)]">
-                        {req.category} · {req.area}, {req.city} ({req.pincode})
-                      </p>
-                      {req.notes && <p className="text-xs italic text-[var(--text-muted)]">&ldquo;{req.notes}&rdquo;</p>}
+
+                      {isOpen && (
+                        <div className="border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-xs grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+                          <div><span className="text-[var(--text-muted)]">Owner Name:</span> <strong className="ml-1">{req.owner_name}</strong></div>
+                          <div><span className="text-[var(--text-muted)]">Status:</span> <strong className="ml-1 uppercase text-[var(--primary)]">{req.status}</strong></div>
+                          <div><span className="text-[var(--text-muted)]">Email:</span> <strong className="ml-1">{req.email}</strong></div>
+                          <div><span className="text-[var(--text-muted)]">Phone:</span> <strong className="ml-1">{req.phone}</strong></div>
+                          <div className="sm:col-span-2"><span className="text-[var(--text-muted)]">Full Address:</span> <strong className="ml-1">{req.address}</strong></div>
+                          <div><span className="text-[var(--text-muted)]">Area / City:</span> <strong className="ml-1">{req.area}, {req.city}</strong></div>
+                          <div><span className="text-[var(--text-muted)]">PIN Code:</span> <strong className="ml-1 font-mono">{req.pincode}</strong></div>
+                          <div><span className="text-[var(--text-muted)]">Opening Hours:</span> <strong className="ml-1">{req.opening_hours}</strong></div>
+                          <div><span className="text-[var(--text-muted)]">Submitted On:</span> <strong className="ml-1">{req.created_at ? new Date(req.created_at).toLocaleString('en-IN') : '—'}</strong></div>
+                          {req.notes && (
+                            <div className="sm:col-span-2 pt-1.5 border-t border-[var(--border)]">
+                              <span className="text-[var(--text-muted)]">Notes:</span> <span className="ml-1 italic">{req.notes}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    {req.status === 'pending' && (
-                      <div className="flex gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setApproveTarget(req);
-                            setApprovePassword('');
-                          }}
-                          className="btn-primary min-h-0 py-2 px-4 text-xs"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve & Create
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setRejectTarget(req)}
-                          className="btn-secondary min-h-0 py-2 px-3 text-xs text-red-600 dark:text-red-300"
-                        >
-                          <X className="h-3.5 w-3.5" /> Reject
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

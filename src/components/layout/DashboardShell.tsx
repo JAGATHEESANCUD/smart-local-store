@@ -16,6 +16,7 @@ import {
   Menu,
   Percent,
   PlusCircle,
+  Receipt,
   ScanBarcode,
   Settings,
   Store,
@@ -30,6 +31,7 @@ import { cn } from '@/lib/utils';
 
 const SIDEBAR_ITEMS = [
   { href: '/dashboard', labelTa: 'கண்ணோட்டம்', labelEn: 'Dashboard', icon: LayoutDashboard },
+  { href: '/dashboard/billing', labelTa: 'பில்லிங் (POS)', labelEn: 'Billing (POS)', icon: Receipt },
   { href: '/dashboard/inventory', labelTa: 'இருப்புப் பொருட்கள்', labelEn: 'Inventory', icon: Boxes },
   { href: '/dashboard/add-product', labelTa: 'புதிய பொருள் சேர்க்க', labelEn: 'Add Product', icon: PlusCircle },
   { href: '/dashboard/barcode', labelTa: 'பார்கோடு ஸ்கேனர்', labelEn: 'Barcode Scanner', icon: ScanBarcode },

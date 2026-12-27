@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
           .order('created_at', { ascending: false }),
         admin
           .from('shops')
-          .select('id, owner_id, name, category, area, city, phone, address, pincode, opening_hours, is_approved, created_at')
+          .select('id, owner_id, name, category, area, city, phone, address, pincode, opening_hours, latitude, longitude, is_approved, created_at')
           .order('created_at', { ascending: false }),
         admin
           .from('store_requests')
@@ -148,6 +148,10 @@ export async function POST(request: NextRequest) {
       const phone = String(body.phone || '').trim();
       const pincode = String(body.pincode || '600001').trim();
       const openingHours = String(body.openingHours || '8:00 AM – 9:30 PM').trim();
+      const parsedLat = Number(body.latitude);
+      const parsedLng = Number(body.longitude);
+      const latitude = Number.isFinite(parsedLat) ? parsedLat : 13.0418;
+      const longitude = Number.isFinite(parsedLng) ? parsedLng : 80.2341;
 
       if (!shopName) {
         return NextResponse.json({ error: 'Shop name is required.' }, { status: 400 });
@@ -165,8 +169,8 @@ export async function POST(request: NextRequest) {
           pincode,
           phone: phone || 'N/A',
           opening_hours: openingHours,
-          latitude: 13.0418,
-          longitude: 80.2341,
+          latitude,
+          longitude,
           is_approved: true,
         })
         .select()
@@ -189,6 +193,10 @@ export async function POST(request: NextRequest) {
     const pincode = String(body.pincode || '600001').trim();
     const openingHours = String(body.openingHours || '8:00 AM – 9:30 PM').trim();
     const requestId = body.requestId ? String(body.requestId).trim() : null;
+    const parsedLat = Number(body.latitude);
+    const parsedLng = Number(body.longitude);
+    const latitude = Number.isFinite(parsedLat) ? parsedLat : 13.0418;
+    const longitude = Number.isFinite(parsedLng) ? parsedLng : 80.2341;
 
     if (!fullName || !email || password.length < 8 || !shopName) {
       return NextResponse.json(
@@ -237,8 +245,8 @@ export async function POST(request: NextRequest) {
         pincode,
         phone: phone || 'N/A',
         opening_hours: openingHours,
-        latitude: 13.0418,
-        longitude: 80.2341,
+        latitude,
+        longitude,
         is_approved: true,
       })
       .select()
